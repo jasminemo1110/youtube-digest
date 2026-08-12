@@ -31,7 +31,9 @@ The published version sends AI feature content to DeepSeek V4 Flash at `https://
 
 - transcript plus relevant title, channel, description, or duration for a
   bilingual overall summary, chapters, and key quotes;
-- selected text, its source sentence, and nearby transcript context for a bilingual explanation;
+- selected text, its source sentence, and nearby transcript context for a
+  bilingual explanation, text-based transcript diagnosis, and recommended
+  learning form;
 - small semantic transcript batches currently needed for progressive Chinese
   translation, or requested overview or explanation content;
 - nearby transcript context and video metadata when polishing a saved note.
@@ -50,9 +52,11 @@ YouTube Digest uses Chrome's local extension storage, not a YouTube Digest cloud
 - Saved notes remain until you delete them or remove/clear the extension's data. The extension keeps up to 100 notes.
 - Saved wordbook entries remain until you delete them, delete the wordbook from
   Settings, or remove/clear the extension's data. The extension keeps up to 500
-  entries. Each entry receives a deterministic SHA-256-derived record ID based
-  on its normalized selected text, YouTube video ID, and timestamp. Markdown
-  export creates a complete local snapshot only when you request it.
+  entries. New entries may contain the raw selected text and source subtitle,
+  the recommended learning form and cleaned example, bilingual diagnosis, and
+  explanation. Each entry receives a deterministic SHA-256-derived record ID
+  based on its normalized raw selected text, YouTube video ID, and timestamp.
+  Markdown export creates a complete local snapshot only when you request it.
 - Recent transcript, digest, and per-segment translation cache entries are stored
   locally. The cache is limited to 20 videos, and entries older than 30 days are
   removed when the side panel opens.

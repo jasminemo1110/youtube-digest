@@ -1219,7 +1219,8 @@ body {
 }
 
 .explain-type,
-.wordbook-type {
+.wordbook-type,
+.wordbook-assessment {
   padding: 3px 8px;
   border-radius: var(--r-pill);
   background: var(--sage-dim);
@@ -1239,6 +1240,57 @@ body {
 
 .explain-block {
   margin-bottom: 16px;
+}
+
+.explain-assessment {
+  padding: 13px 14px;
+  margin-bottom: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--surface-raised);
+  font-family: var(--font-reading);
+  font-size: 12.5px;
+  line-height: 1.55;
+}
+
+.explain-assessment-header {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: 7px;
+}
+
+.explain-assessment-badge {
+  padding: 3px 8px;
+  border-radius: var(--r-pill);
+  background: var(--sage-dim);
+  color: var(--sage);
+  font: 700 10.5px var(--font-body);
+  text-transform: uppercase;
+  letter-spacing: 0.25px;
+}
+
+.explain-assessment-badge-zh,
+.explain-assessment-zh {
+  color: var(--text-secondary);
+}
+
+.explain-assessment-badge-zh {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.explain-assessment-zh {
+  margin-top: 4px;
+}
+
+.explain-learning-form {
+  padding-top: 10px;
+  margin-top: 10px;
+  border-top: 1px solid var(--border);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 600;
 }
 
 .explain-label {
@@ -1263,6 +1315,22 @@ body {
 .explain-source-zh {
   margin-top: 5px;
   color: var(--text-secondary);
+}
+
+.explain-raw-source {
+  padding-top: 8px;
+  margin-top: 8px;
+  border-top: 1px dashed var(--border-heavy);
+  color: var(--text-muted);
+  font-size: 11.5px;
+}
+
+.explain-raw-source span {
+  display: block;
+  margin-bottom: 2px;
+  font: 700 9.5px var(--font-body);
+  letter-spacing: 0.25px;
+  text-transform: uppercase;
 }
 
 .explain-timestamp {
@@ -1510,12 +1578,26 @@ body {
   font: 700 17px/1.35 var(--font-display);
 }
 
+.wordbook-assessment {
+  background: var(--accent-dim);
+  color: var(--accent);
+  text-transform: none;
+}
+
 .wordbook-explanation-en,
 .wordbook-explanation-zh,
 .wordbook-usage,
-.wordbook-example {
+.wordbook-example,
+.wordbook-diagnosis,
+.wordbook-raw-selection {
   font-family: var(--font-reading);
   line-height: 1.62;
+}
+
+.wordbook-raw-selection {
+  margin: -3px 0 8px;
+  color: var(--text-muted);
+  font-size: 11.5px;
 }
 
 .wordbook-explanation-en {
@@ -1535,6 +1617,21 @@ body {
   font-size: 12px;
 }
 
+.wordbook-diagnosis {
+  padding: 8px 10px;
+  margin-top: 9px;
+  border-radius: var(--r-sm);
+  background: var(--accent-dim);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.wordbook-diagnosis span {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+}
+
 .wordbook-example {
   padding: 11px 12px;
   margin-top: 12px;
@@ -1547,6 +1644,14 @@ body {
 .wordbook-example-zh {
   margin-top: 4px;
   color: var(--text-muted);
+}
+
+.wordbook-raw-source {
+  padding-top: 6px;
+  margin-top: 6px;
+  border-top: 1px dashed var(--border-heavy);
+  color: var(--text-muted);
+  font-size: 11px;
 }
 
 .wordbook-source {

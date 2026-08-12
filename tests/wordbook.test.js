@@ -25,14 +25,109 @@ test("bilingual explanations normalize into a stable learning record", () => {
 
   assert.deepEqual(explanation, {
     selectedText: "rule out",
+    rawSelectedText: "rule out",
     entryType: "word",
+    assessment: "uncertain",
+    assessmentEn: "",
+    assessmentZh: "",
     pronunciation: "/ruːl/",
     englishExplanation: "To decide something is not possible.",
     chineseExplanation: "排除某种可能。",
     usageNote: "Often followed by a noun.",
     sourceSentence: "We cannot rule out that possibility yet.",
+    rawSourceSentence: "We cannot rule out that possibility yet.",
     sourceSentenceZh: "我们还不能排除这种可能。",
   });
+});
+
+test("transcript diagnosis preserves raw evidence and promotes a clean learning form", () => {
+  const payload = {
+    rawSelectedText: "AI must not overwrite the real selection",
+    learningForm: "What we're effectively doing",
+    entryType: "expression",
+    assessment: "likely_caption_error",
+    assessmentEn: "The subtitle is probably missing the auxiliary verb are.",
+    assessmentZh: "字幕可能漏掉了助动词 are。",
+    pronunciation: "",
+    englishExplanation: "A way to state what an action means in practice.",
+    chineseExplanation: "用于说明一项行动实际上意味着什么。",
+    usageNote: "",
+    rawSourceSentence: "AI must not overwrite the real subtitle.",
+    cleanSourceSentence:
+      "What we're effectively doing is giving the trademarks away.",
+    sourceSentenceZh: "我们实际上是在放弃这些商标。",
+  };
+  const explanation = wordbook.validateExplanationPayload(
+    payload,
+    "What we effectively doing",
+    "What we effectively doing is we're giving the trademarks away.",
+  );
+
+  assert.equal(explanation.selectedText, "What we're effectively doing");
+  assert.equal(explanation.rawSelectedText, "What we effectively doing");
+  assert.equal(explanation.assessment, "likely_caption_error");
+  assert.equal(
+    explanation.sourceSentence,
+    "What we're effectively doing is giving the trademarks away.",
+  );
+  assert.equal(
+    explanation.rawSourceSentence,
+    "What we effectively doing is we're giving the trademarks away.",
+  );
+  assert.throws(
+    () =>
+      wordbook.validateExplanationPayload(
+        { ...payload, learningForm: "" },
+        "What we effectively doing",
+        "What we effectively doing is we're giving the trademarks away.",
+      ),
+    /incomplete transcript diagnosis: learningForm/,
+  );
+  assert.throws(
+    () =>
+      wordbook.validateExplanationPayload(
+        { ...payload, assessment: "definitely_wrong" },
+        "What we effectively doing",
+        "What we effectively doing is we're giving the trademarks away.",
+      ),
+    /unsupported transcript assessment/,
+  );
+});
+
+test("saving the same context upgrades a legacy entry without changing its identity", () => {
+  const legacy = {
+    id: "ytd-v1-existing",
+    recordId: "ytd-v1-existing",
+    selectedText: "What we effectively doing",
+    sourceSentence: "What we effectively doing is this.",
+    createdAt: 123,
+  };
+  const incoming = {
+    id: "ytd-v1-incoming",
+    recordId: "ytd-v1-incoming",
+    selectedText: "What we're effectively doing",
+    rawSelectedText: "What we effectively doing",
+    sourceSentence: "What we're effectively doing is this.",
+    rawSourceSentence: "What we effectively doing is this.",
+    assessment: "likely_caption_error",
+    assessmentEn: "The subtitle is probably missing are.",
+    assessmentZh: "字幕可能漏掉了 are。",
+    createdAt: 999,
+  };
+
+  const upgraded = wordbook.upgradeLegacyEntry(legacy, incoming);
+  assert.equal(upgraded.upgraded, true);
+  assert.equal(upgraded.entry.id, legacy.id);
+  assert.equal(upgraded.entry.recordId, legacy.recordId);
+  assert.equal(upgraded.entry.createdAt, legacy.createdAt);
+  assert.equal(upgraded.entry.selectedText, incoming.selectedText);
+
+  const repeated = wordbook.upgradeLegacyEntry(upgraded.entry, {
+    ...incoming,
+    selectedText: "A different AI answer",
+  });
+  assert.equal(repeated.upgraded, false);
+  assert.equal(repeated.entry.selectedText, incoming.selectedText);
 });
 
 test("wordbook creates one stable ID per expression, video, and timestamp", async () => {
@@ -75,6 +170,18 @@ test("wordbook creates one stable ID per expression, video, and timestamp", asyn
     }),
   );
   assert.equal(stableFirst.recordId, normalizedVariant.recordId);
+  const correctedVariant = await wordbook.ensureStableRecordId(
+    wordbook.createWordbookEntry({
+      ...base,
+      selectedText: "packed",
+      explanation: {
+        ...base.explanation,
+        learningForm: "packed with people",
+      },
+    }),
+  );
+  assert.equal(stableFirst.recordId, correctedVariant.recordId);
+  assert.equal(correctedVariant.selectedText, "packed with people");
   assert.equal(first.timestamp, "0:42");
   assert.equal(
     first.timestampedUrl,
@@ -85,13 +192,18 @@ test("wordbook creates one stable ID per expression, video, and timestamp", asyn
 test("Markdown export keeps one table and embeds a hidden stable ID", async () => {
   const entry = await wordbook.ensureStableRecordId(wordbook.createWordbookEntry({
     explanation: {
-      selectedText: "cut | corners",
+      rawSelectedText: "cut | corner",
+      learningForm: "cut corners",
       entryType: "expression",
+      assessment: "likely_caption_error",
+      assessmentEn: "The subtitle probably dropped the plural ending.",
+      assessmentZh: "字幕可能漏掉了复数词尾。",
       pronunciation: "",
       englishExplanation: "To save effort in a way that reduces quality.",
       chineseExplanation: "为了省事而牺牲质量。",
       usageNote: "Often critical.",
-      sourceSentence: "We should not cut | corners.",
+      rawSourceSentence: "We should not cut | corner.",
+      cleanSourceSentence: "We should not cut corners.",
       sourceSentenceZh: "我们不应该偷工减料。",
     },
     videoId: "abc123",
@@ -107,8 +219,13 @@ test("Markdown export keeps one table and embeds a hidden stable ID", async () =
   );
   assert.match(markdown, /english-vault\/wordbook/);
   assert.match(markdown, /<!-- ytd-id:ytd-v1-[a-f0-9]{32} -->/);
-  assert.match(markdown, /cut \\\| corners/);
-  assert.match(markdown, /We should not cut \\\| corners\.<br>我们不应该偷工减料。/);
+  assert.match(markdown, /\| cut corners \|/);
+  assert.match(markdown, /Transcript note: The subtitle probably dropped/);
+  assert.match(markdown, /字幕说明：字幕可能漏掉了复数词尾。/);
+  assert.match(
+    markdown,
+    /We should not cut corners\.<br>我们不应该偷工减料。<br>Raw selection: cut \\\| corner<br>Raw subtitle: We should not cut \\\| corner\./,
+  );
   assert.match(
     markdown,
     /\[Building Carefully · 1:15\]\(https:\/\/www\.youtube\.com\/watch\?v=abc123&t=75s\)/,
@@ -129,5 +246,11 @@ test("side panel and service worker expose the complete wordbook flow", () => {
   assert.match(background, /responseFormat: \{ type: "json_object" \}/);
   assert.match(prompt, /"englishExplanation"/);
   assert.match(prompt, /"chineseExplanation"/);
+  assert.match(prompt, /"assessment"/);
+  assert.match(prompt, /"learningForm"/);
+  assert.match(prompt, /"rawSourceSentence"/);
+  assert.match(prompt, /"cleanSourceSentence"/);
   assert.match(prompt, /"sourceSentenceZh"/);
+  assert.match(panel, /Recommended form · 推荐表达/);
+  assert.match(panel, /Raw subtitle · 原始字幕/);
 });

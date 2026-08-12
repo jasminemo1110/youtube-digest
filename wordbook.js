@@ -35,14 +35,47 @@
       : "phrase";
   }
 
+  function normalizeAssessment(value) {
+    const allowed = new Set([
+      "correct",
+      "spoken_but_valid",
+      "needs_cleanup",
+      "likely_caption_error",
+      "incorrect",
+      "uncertain",
+    ]);
+    const normalized = cleanText(value, 50).toLowerCase();
+    return allowed.has(normalized) ? normalized : "uncertain";
+  }
+
   function normalizeExplanation(value, selectedText, sourceSentence) {
     const explanation = value && typeof value === "object" ? value : {};
+    const rawSelectedText = cleanText(
+      selectedText || explanation.rawSelectedText || explanation.selectedText,
+      MAX_WORD,
+    );
+    const learningForm = cleanText(
+      explanation.learningForm || rawSelectedText,
+      MAX_WORD,
+    );
+    const rawSourceSentence = cleanText(
+      sourceSentence ||
+        explanation.rawSourceSentence ||
+        explanation.sourceSentence,
+      MAX_SENTENCE,
+    );
+    const cleanSourceSentence = cleanText(
+      explanation.cleanSourceSentence ||
+        rawSourceSentence,
+      MAX_SENTENCE,
+    );
     return {
-      selectedText: cleanText(
-        selectedText || explanation.selectedText,
-        MAX_WORD,
-      ),
-      entryType: normalizeEntryType(explanation.entryType, selectedText),
+      selectedText: learningForm,
+      rawSelectedText,
+      entryType: normalizeEntryType(explanation.entryType, learningForm),
+      assessment: normalizeAssessment(explanation.assessment),
+      assessmentEn: cleanText(explanation.assessmentEn, MAX_EXPLANATION),
+      assessmentZh: cleanText(explanation.assessmentZh, MAX_EXPLANATION),
       pronunciation: cleanText(explanation.pronunciation, 200),
       englishExplanation: cleanText(
         explanation.englishExplanation || explanation.english,
@@ -53,12 +86,43 @@
         MAX_EXPLANATION,
       ),
       usageNote: cleanText(explanation.usageNote, MAX_EXPLANATION),
-      sourceSentence: cleanText(
-        sourceSentence || explanation.sourceSentence,
-        MAX_SENTENCE,
-      ),
+      sourceSentence: cleanSourceSentence,
+      rawSourceSentence,
       sourceSentenceZh: cleanText(explanation.sourceSentenceZh, MAX_SENTENCE),
     };
+  }
+
+  function validateExplanationPayload(value, selectedText, sourceSentence) {
+    const explanation = value && typeof value === "object" ? value : {};
+    const requiredFields = [
+      "rawSelectedText",
+      "learningForm",
+      "assessment",
+      "assessmentEn",
+      "assessmentZh",
+      "englishExplanation",
+      "chineseExplanation",
+      "rawSourceSentence",
+      "cleanSourceSentence",
+      "sourceSentenceZh",
+    ];
+    const missingField = requiredFields.find(
+      (field) =>
+        typeof explanation[field] !== "string" ||
+        !explanation[field].trim(),
+    );
+    if (missingField) {
+      throw new Error(
+        `DeepSeek returned an incomplete transcript diagnosis: ${missingField}.`,
+      );
+    }
+    if (
+      normalizeAssessment(explanation.assessment) !==
+      explanation.assessment.trim().toLowerCase()
+    ) {
+      throw new Error("DeepSeek returned an unsupported transcript assessment.");
+    }
+    return normalizeExplanation(explanation, selectedText, sourceSentence);
   }
 
   function createWordbookEntry(value) {
@@ -102,14 +166,20 @@
 
   function dedupeKey(entry) {
     return [
-      cleanText(entry?.selectedText, MAX_WORD).toLocaleLowerCase(),
+      cleanText(
+        entry?.rawSelectedText || entry?.selectedText,
+        MAX_WORD,
+      ).toLocaleLowerCase(),
       cleanText(entry?.videoId, 100),
       Math.max(0, Math.floor(Number(entry?.timestampSeconds) || 0)),
     ].join("::");
   }
 
   function canonicalRecordIdentity(entry) {
-    const selectedText = cleanText(entry?.selectedText, MAX_WORD)
+    const selectedText = cleanText(
+      entry?.rawSelectedText || entry?.selectedText,
+      MAX_WORD,
+    )
       .normalize("NFKC")
       .toLocaleLowerCase("en-US");
     const videoId = cleanText(entry?.videoId, 100);
@@ -141,6 +211,31 @@
     return { ...entry, id: recordId, recordId };
   }
 
+  function hasTranscriptDiagnosis(entry) {
+    return Boolean(
+      entry?.rawSelectedText &&
+        entry?.rawSourceSentence &&
+        entry?.assessment &&
+        entry?.assessmentEn &&
+        entry?.assessmentZh,
+    );
+  }
+
+  function upgradeLegacyEntry(existing, incoming) {
+    if (hasTranscriptDiagnosis(existing) || !hasTranscriptDiagnosis(incoming)) {
+      return { entry: existing, upgraded: false };
+    }
+    return {
+      entry: {
+        ...incoming,
+        id: existing.id || incoming.id,
+        recordId: existing.recordId || incoming.recordId,
+        createdAt: Number(existing.createdAt) || incoming.createdAt,
+      },
+      upgraded: true,
+    };
+  }
+
   function localDate(timestamp) {
     const date = new Date(Number(timestamp) || Date.now());
     const year = date.getFullYear();
@@ -160,10 +255,41 @@
   }
 
   function wordbookEntryToMarkdownRow(entry) {
-    const exampleParts = [entry.sourceSentence, entry.sourceSentenceZh]
+    const rawSelectedText = cleanText(
+      entry.rawSelectedText || entry.selectedText,
+      MAX_WORD,
+    );
+    const rawSourceSentence = cleanText(
+      entry.rawSourceSentence || entry.sourceSentence,
+      MAX_SENTENCE,
+    );
+    const selectedWasCleaned = rawSelectedText !== cleanText(entry.selectedText, MAX_WORD);
+    const sourceWasCleaned = rawSourceSentence !== cleanText(entry.sourceSentence, MAX_SENTENCE);
+    const needsAssessmentNote =
+      entry.assessment && entry.assessment !== "correct";
+    const exampleParts = [
+      entry.sourceSentence,
+      entry.sourceSentenceZh,
+      selectedWasCleaned ? `Raw selection: ${rawSelectedText}` : "",
+      sourceWasCleaned ? `Raw subtitle: ${rawSourceSentence}` : "",
+    ]
       .filter(Boolean)
       .map(escapeTableCell);
-    const meaning = [entry.englishExplanation, entry.usageNote]
+    const meaning = [
+      entry.englishExplanation,
+      entry.usageNote,
+      needsAssessmentNote && entry.assessmentEn
+        ? `Transcript note: ${entry.assessmentEn}`
+        : "",
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const chineseHint = [
+      entry.chineseExplanation,
+      needsAssessmentNote && entry.assessmentZh
+        ? `字幕说明：${entry.assessmentZh}`
+        : "",
+    ]
       .filter(Boolean)
       .join(" ");
     const sourceLabel = `${entry.videoTitle || "YouTube video"} · ${entry.timestamp || formatTimestamp(entry.timestampSeconds)}`;
@@ -174,7 +300,7 @@
       ? ` <!-- ytd-id:${entry.recordId} -->`
       : "";
 
-    return `| ${localDate(entry.createdAt)} | ${escapeTableCell(entry.selectedText)} | ${escapeTableCell(entry.pronunciation)} | ${escapeTableCell(meaning)} | ${escapeTableCell(entry.chineseExplanation)} | ${exampleParts.join("<br>")} | ${source}${recordMarker} |`;
+    return `| ${localDate(entry.createdAt)} | ${escapeTableCell(entry.selectedText)} | ${escapeTableCell(entry.pronunciation)} | ${escapeTableCell(meaning)} | ${escapeTableCell(chineseHint)} | ${exampleParts.join("<br>")} | ${source}${recordMarker} |`;
   }
 
   function buildWordbookMarkdown(entries) {
@@ -190,7 +316,7 @@
       "",
       "# YouTube Digest Wordbook",
       "",
-      "统一收录从 YouTube 视频中保存的单词、短语、表达和句子；每条记录都带有隐藏的稳定 ID，便于后续去重。",
+      "统一收录从 YouTube 视频中保存的单词、短语、表达和句子；学习栏优先显示经过诊断的自然表达，同时保留有差异的原始字幕。每条记录都带有隐藏的稳定 ID，便于后续去重。",
       "",
       "| Date | Word / Phrase | Pronunciation / 音标 | Meaning | 中文提示 | Natural Example / 例句与翻译 | Source |",
       "| --- | --- | --- | --- | --- | --- | --- |",
@@ -207,7 +333,11 @@
     dedupeKey,
     ensureStableRecordId,
     formatTimestamp,
+    hasTranscriptDiagnosis,
+    normalizeAssessment,
     normalizeExplanation,
+    upgradeLegacyEntry,
+    validateExplanationPayload,
     wordbookEntryToMarkdownRow,
   };
 

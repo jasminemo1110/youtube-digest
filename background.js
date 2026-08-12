@@ -1462,14 +1462,11 @@ async function handleExplainSelection(
     });
 
     const parsed = parseLooseJson(explanationText);
-    const explanation = YTD_WORDBOOK.normalizeExplanation(
+    const explanation = YTD_WORDBOOK.validateExplanationPayload(
       parsed,
       selectedText,
       sourceSentence,
     );
-    if (!explanation.englishExplanation || !explanation.chineseExplanation) {
-      throw new Error("DeepSeek returned an incomplete bilingual explanation.");
-    }
 
     return { success: true, explanation };
   } catch (error) {
@@ -1510,11 +1507,27 @@ async function handleSaveWordbookEntry(entryValue) {
     const entries = await migrateWordbookRecordIds(
       result[WORDBOOK_STORAGE_KEY],
     );
-    const duplicate = entries.find(
+    const duplicateIndex = entries.findIndex(
       (existing) => existing.recordId === entry.recordId,
     );
-    if (duplicate) {
-      return { success: true, duplicate: true, entry: duplicate };
+    if (duplicateIndex !== -1) {
+      const duplicate = YTD_WORDBOOK.upgradeLegacyEntry(
+        entries[duplicateIndex],
+        entry,
+      );
+      if (duplicate.upgraded) {
+        entries[duplicateIndex] = duplicate.entry;
+        await chrome.storage.local.set({ [WORDBOOK_STORAGE_KEY]: entries });
+        chrome.runtime
+          .sendMessage({ action: "wordbookEntrySaved", entry: duplicate.entry })
+          .catch(() => {});
+      }
+      return {
+        success: true,
+        duplicate: true,
+        upgraded: duplicate.upgraded,
+        entry: duplicate.entry,
+      };
     }
 
     entries.unshift(entry);
