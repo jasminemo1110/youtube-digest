@@ -1022,15 +1022,36 @@ function validateAndFixTimestamps(analysis, maxSeconds) {
     return Math.floor(seconds);
   };
 
+  const overallSummary = {
+    original: safeString(analysis?.overallSummary?.original, 5000),
+    zh: safeString(analysis?.overallSummary?.zh, 5000),
+  };
+  if (!overallSummary.original || !overallSummary.zh) {
+    throw new Error("Analysis returned an incomplete bilingual summary.");
+  }
+
   const chapters = (Array.isArray(analysis?.chapters) ? analysis.chapters : [])
     .slice(0, 100)
     .map((chapter) => {
       const seconds = safeSeconds(chapter?.timestampSeconds);
-      const title = safeString(chapter?.title, 300);
-      if (seconds === null || !title) return null;
+      const titleOriginal = safeString(chapter?.titleOriginal, 300);
+      const titleZh = safeString(chapter?.titleZh, 300);
+      const summaryOriginal = safeString(chapter?.summaryOriginal, 1500);
+      const summaryZh = safeString(chapter?.summaryZh, 1500);
+      if (
+        seconds === null ||
+        !titleOriginal ||
+        !titleZh ||
+        !summaryOriginal ||
+        !summaryZh
+      ) {
+        return null;
+      }
       return {
-        title,
-        summary: safeString(chapter?.summary, 1500),
+        titleOriginal,
+        titleZh,
+        summaryOriginal,
+        summaryZh,
         timestampSeconds: seconds,
         timestamp: formatTimestamp(seconds),
       };
@@ -1044,10 +1065,12 @@ function validateAndFixTimestamps(analysis, maxSeconds) {
     .slice(0, 50)
     .map((quote) => {
       const seconds = safeSeconds(quote?.timestampSeconds);
-      const text = safeString(quote?.quote, 3000);
-      if (seconds === null || !text) return null;
+      const quoteOriginal = safeString(quote?.quoteOriginal, 3000);
+      const quoteZh = safeString(quote?.quoteZh, 3000);
+      if (seconds === null || !quoteOriginal || !quoteZh) return null;
       return {
-        quote: text,
+        quoteOriginal,
+        quoteZh,
         timestampSeconds: seconds,
         timestamp: formatTimestamp(seconds),
       };
@@ -1062,7 +1085,20 @@ function validateAndFixTimestamps(analysis, maxSeconds) {
     .filter((seconds) => seconds !== null)
     .slice(0, 100);
 
-  return { chapters, keyQuotes, keyMoments };
+  if (chapters.length === 0) {
+    throw new Error("Analysis returned no complete bilingual chapters.");
+  }
+  if (keyQuotes.length === 0) {
+    throw new Error("Analysis returned no complete bilingual key quotes.");
+  }
+
+  return {
+    schemaVersion: 2,
+    overallSummary,
+    chapters,
+    keyQuotes,
+    keyMoments,
+  };
 }
 
 // ============================================================
@@ -1448,16 +1484,34 @@ async function handleExplainSelection(
 const WORDBOOK_STORAGE_KEY = "ytd_wordbook";
 const WORDBOOK_ENTRY_LIMIT = 500;
 
+async function migrateWordbookRecordIds(entries) {
+  const source = Array.isArray(entries) ? entries : [];
+  const migrated = await Promise.all(
+    source.map((entry) => YTD_WORDBOOK.ensureStableRecordId(entry)),
+  );
+  const changed = migrated.some(
+    (entry, index) =>
+      entry !== source[index] ||
+      entry.recordId !== source[index]?.recordId ||
+      entry.id !== source[index]?.id,
+  );
+  if (changed) {
+    await chrome.storage.local.set({ [WORDBOOK_STORAGE_KEY]: migrated });
+  }
+  return migrated;
+}
+
 async function handleSaveWordbookEntry(entryValue) {
   try {
-    const entry = YTD_WORDBOOK.createWordbookEntry(entryValue);
+    const entry = await YTD_WORDBOOK.ensureStableRecordId(
+      YTD_WORDBOOK.createWordbookEntry(entryValue),
+    );
     const result = await chrome.storage.local.get(WORDBOOK_STORAGE_KEY);
-    const entries = Array.isArray(result[WORDBOOK_STORAGE_KEY])
-      ? result[WORDBOOK_STORAGE_KEY]
-      : [];
-    const key = YTD_WORDBOOK.dedupeKey(entry);
+    const entries = await migrateWordbookRecordIds(
+      result[WORDBOOK_STORAGE_KEY],
+    );
     const duplicate = entries.find(
-      (existing) => YTD_WORDBOOK.dedupeKey(existing) === key,
+      (existing) => existing.recordId === entry.recordId,
     );
     if (duplicate) {
       return { success: true, duplicate: true, entry: duplicate };
@@ -1480,9 +1534,9 @@ async function handleSaveWordbookEntry(entryValue) {
 async function handleGetWordbookEntries(videoId) {
   try {
     const result = await chrome.storage.local.get(WORDBOOK_STORAGE_KEY);
-    let entries = Array.isArray(result[WORDBOOK_STORAGE_KEY])
-      ? result[WORDBOOK_STORAGE_KEY]
-      : [];
+    let entries = await migrateWordbookRecordIds(
+      result[WORDBOOK_STORAGE_KEY],
+    );
     if (videoId) entries = entries.filter((entry) => entry.videoId === videoId);
     return { success: true, entries };
   } catch (error) {
@@ -1726,4 +1780,5 @@ globalThis.__YTD_TRANSLATION_TESTING__ = {
   validateTranscriptBatchRequest,
   normalizeTranslatedSegmentBatch,
   handleTranslateContent,
+  validateAndFixTimestamps,
 };

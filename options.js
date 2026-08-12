@@ -71,7 +71,7 @@ const YTD_OPTIONS = (() => {
       notesDeleted: "Deleted all saved notes.",
       wordbookDeleted: "Deleted all saved wordbook entries.",
       resetConfirm:
-        "Delete API keys, cached digests, translations, and saved notes from this Chrome profile?",
+        "Delete API keys, cached digests, translations, saved notes, and the wordbook from this Chrome profile?",
       allDataDeleted: "All YouTube Digest data was deleted.",
       settingsLoadFailed:
         "Could not load saved settings. You can still preview this page.",
@@ -139,7 +139,7 @@ const YTD_OPTIONS = (() => {
       notesDeleted: "已删除全部已保存的笔记。",
       wordbookDeleted: "已删除全部单词本内容。",
       resetConfirm:
-        "要从当前 Chrome 个人资料中删除 API 密钥、缓存摘要、翻译和已保存的笔记吗？",
+        "要从当前 Chrome 个人资料中删除 API 密钥、缓存摘要、翻译、已保存的笔记和单词本吗？",
       allDataDeleted: "已删除全部 YouTube Digest 数据。",
       settingsLoadFailed: "无法加载已保存的设置，但你仍可预览此页面。",
     },

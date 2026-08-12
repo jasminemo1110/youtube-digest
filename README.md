@@ -6,7 +6,7 @@ Turn every YouTube video into a resource for deep learning. YouTube Digest bring
 
 - Turn captions into a readable, searchable learning resource.
 - Learn languages with the original transcript, a Simplified Chinese translation, or an aligned bilingual view.
-- Build understanding with an AI overview, chapters, key quotes, and selected-text explanations.
+- Build understanding with a bilingual AI summary, chapters, key quotes, and selected-text explanations.
 - Navigate long videos by clicking timestamps in the transcript, overview, or notes.
 - Save polished timestamped notes for later study.
 - Keep control of your data with your own API keys, local Chrome storage, and no analytics or telemetry.
@@ -92,13 +92,15 @@ Keys and settings are stored in Chrome's local extension storage on your device.
 1. Open a standard YouTube watch page with captions.
 2. Click the YouTube Digest extension icon to open the side panel.
 3. Read the timestamped transcript, or choose **Original**, **中文**, or **双语**.
-4. Open **Overview** when you want AI-generated chapters and key quotes.
+4. Open **Overview** for an overall summary, chapters, and key quotes. Choose
+   **Original**, **中文**, or **双语**; bilingual is the default.
 5. Select transcript text for a concise English explanation, Chinese explanation,
    pronunciation when relevant, and a translated source sentence.
 6. Choose **Add to Wordbook** in the explanation, then revisit the saved word,
    source sentence, and timestamp from **Wordbook**.
-7. Export the complete wordbook as an Obsidian-friendly Markdown table whose
-   fields match an English-learning vocabulary archive.
+7. Export the complete unified wordbook as one Obsidian-friendly Markdown
+   snapshot. Words, phrases, expressions, and sentences stay together, and
+   every row carries a hidden stable record ID for future duplicate checking.
 8. Save a note from the player or a key quote, then revisit it from **Notes**.
 
 ## What works today
@@ -107,9 +109,12 @@ Keys and settings are stored in Chrome's local extension storage on your device.
 - Standard `youtube.com/watch` video pages.
 - Native subtitle tracks returned by Supadata. YouTube Digest prefers English when available, but may show another native language.
 - Original, Simplified Chinese, and aligned bilingual transcript views.
-- AI overviews, bilingual selected-text explanations, translation, and automatic note polishing.
-- A local wordbook with contextual explanations, source sentences, video timestamps,
-  duplicate protection, and Obsidian-friendly Markdown export.
+- Bilingual AI overall summaries, chapters, and key quotes with Original,
+  Chinese, and bilingual display modes.
+- Bilingual selected-text explanations, translation, and automatic note polishing.
+- A unified local wordbook with contextual explanations, source sentences,
+  video timestamps, stable SHA-256 record IDs, duplicate protection, and
+  Obsidian-friendly Markdown snapshot export.
 - Local notes and a local cache for recent transcript and digest results.
 - DeepSeek V4 Flash for all published AI features. Other providers require a local code adaptation and are not supported by this published version.
 

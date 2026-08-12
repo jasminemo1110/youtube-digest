@@ -108,6 +108,39 @@
     ].join("::");
   }
 
+  function canonicalRecordIdentity(entry) {
+    const selectedText = cleanText(entry?.selectedText, MAX_WORD)
+      .normalize("NFKC")
+      .toLocaleLowerCase("en-US");
+    const videoId = cleanText(entry?.videoId, 100);
+    const timestampSeconds = Math.max(
+      0,
+      Math.floor(Number(entry?.timestampSeconds) || 0),
+    );
+    return `ytd-record-v1\n${selectedText}\n${videoId}\n${timestampSeconds}`;
+  }
+
+  async function createStableRecordId(entry) {
+    const cryptoApi = root.crypto;
+    if (!cryptoApi?.subtle?.digest) {
+      throw new Error("Secure record ID generation is unavailable.");
+    }
+    const bytes = new TextEncoder().encode(canonicalRecordIdentity(entry));
+    const digest = await cryptoApi.subtle.digest("SHA-256", bytes);
+    const hex = Array.from(new Uint8Array(digest), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    // 128 bits is ample for this local collection while keeping exported
+    // markers compact. The v1 prefix allows a future normalization migration.
+    return `ytd-v1-${hex.slice(0, 32)}`;
+  }
+
+  async function ensureStableRecordId(entry) {
+    const recordId = await createStableRecordId(entry);
+    if (entry?.recordId === recordId && entry?.id === recordId) return entry;
+    return { ...entry, id: recordId, recordId };
+  }
+
   function localDate(timestamp) {
     const date = new Date(Number(timestamp) || Date.now());
     const year = date.getFullYear();
@@ -137,8 +170,11 @@
     const source = entry.timestampedUrl
       ? `[${escapeLinkLabel(sourceLabel)}](${entry.timestampedUrl})`
       : escapeTableCell(sourceLabel);
+    const recordMarker = entry.recordId
+      ? ` <!-- ytd-id:${entry.recordId} -->`
+      : "";
 
-    return `| ${localDate(entry.createdAt)} | ${escapeTableCell(entry.selectedText)} | ${escapeTableCell(entry.pronunciation)} | ${escapeTableCell(meaning)} | ${escapeTableCell(entry.chineseExplanation)} | ${exampleParts.join("<br>")} | ${source} |`;
+    return `| ${localDate(entry.createdAt)} | ${escapeTableCell(entry.selectedText)} | ${escapeTableCell(entry.pronunciation)} | ${escapeTableCell(meaning)} | ${escapeTableCell(entry.chineseExplanation)} | ${exampleParts.join("<br>")} | ${source}${recordMarker} |`;
   }
 
   function buildWordbookMarkdown(entries) {
@@ -148,13 +184,13 @@
       "---",
       "title: YouTube Digest Wordbook",
       "tags:",
-      "  - english-vault/vocabulary",
+      "  - english-vault/wordbook",
       "  - youtube-digest",
       "---",
       "",
       "# YouTube Digest Wordbook",
       "",
-      "与 `Vocabulary/Vocabulary.md` 使用相同字段，可在确认内容后合并进入主词汇表。",
+      "统一收录从 YouTube 视频中保存的单词、短语、表达和句子；每条记录都带有隐藏的稳定 ID，便于后续去重。",
       "",
       "| Date | Word / Phrase | Pronunciation / 音标 | Meaning | 中文提示 | Natural Example / 例句与翻译 | Source |",
       "| --- | --- | --- | --- | --- | --- | --- |",
@@ -165,8 +201,11 @@
 
   const api = {
     buildWordbookMarkdown,
+    canonicalRecordIdentity,
     createWordbookEntry,
+    createStableRecordId,
     dedupeKey,
+    ensureStableRecordId,
     formatTimestamp,
     normalizeExplanation,
     wordbookEntryToMarkdownRow,

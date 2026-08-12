@@ -126,6 +126,40 @@
 
         <!-- TAB: Overview (chapters + key quotes) - requires LLM -->
         <div class="tab-panel" data-panel="overview">
+          <!-- Overall summary + language mode -->
+          <div class="section overview-summary-section">
+            <div class="section-header overview-section-header">
+              <div class="section-title">Overview</div>
+              <div
+                class="overview-mode-control"
+                role="group"
+                aria-label="Overview language"
+              >
+                <button
+                  class="overview-mode-btn"
+                  type="button"
+                  data-overview-mode="original"
+                  aria-pressed="false"
+                >Original</button>
+                <button
+                  class="overview-mode-btn"
+                  type="button"
+                  data-overview-mode="zh"
+                  aria-pressed="false"
+                >中文</button>
+                <button
+                  class="overview-mode-btn active"
+                  type="button"
+                  data-overview-mode="bilingual"
+                  aria-pressed="true"
+                >双语</button>
+              </div>
+            </div>
+            <div class="overview-summary" id="overallSummary">
+              The bilingual overview will appear here.
+            </div>
+          </div>
+
           <!-- Chapters -->
           <div class="section">
             <div class="section-title">Chapters</div>

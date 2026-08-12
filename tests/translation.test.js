@@ -177,6 +177,88 @@ test("Transcript header exposes and wires Original, Chinese, and bilingual modes
   assert.match(js, /Original \(\$\{language\}\)/);
 });
 
+test("Overview defaults to bilingual and exposes all three language modes", () => {
+  const html = read("sidepanel.html");
+  const prompt = read("prompts/analysis.md");
+  const helpers = loadSidepanelHelpers();
+
+  assert.match(html, /id="overallSummary"/);
+  assert.match(html, /data-overview-mode="original"[\s\S]*?>Original</);
+  assert.match(html, /data-overview-mode="zh"[\s\S]*?>\u4e2d\u6587</);
+  assert.match(
+    html,
+    /class="overview-mode-btn active"[\s\S]*?data-overview-mode="bilingual"[\s\S]*?aria-pressed="true"[\s\S]*?>\u53cc\u8bed</,
+  );
+  assert.equal(
+    helpers.getOverviewCopyText("English quote", "\u4e2d\u6587\u5f15\u8bed", "bilingual"),
+    "English quote\n\u4e2d\u6587\u5f15\u8bed",
+  );
+  assert.equal(
+    helpers.getOverviewCopyText("English quote", "\u4e2d\u6587\u5f15\u8bed", "zh"),
+    "\u4e2d\u6587\u5f15\u8bed",
+  );
+  assert.match(prompt, /"overallSummary"/);
+  assert.match(prompt, /"titleOriginal"/);
+  assert.match(prompt, /"quoteZh"/);
+});
+
+test("bilingual analysis validator rebuilds schema and rejects old caches", () => {
+  const background = loadBackgroundHelpers();
+  const sidepanel = loadSidepanelHelpers();
+  const analysis = background.validateAndFixTimestamps(
+    {
+      schemaVersion: 2,
+      overallSummary: {
+        original: "An English overview.",
+        zh: "\u4e2d\u6587\u6982\u8ff0\u3002",
+      },
+      chapters: [
+        {
+          titleOriginal: "Introduction",
+          titleZh: "\u5f00\u573a",
+          summaryOriginal: "The speaker introduces the topic.",
+          summaryZh: "\u6f14\u8bb2\u8005\u4ecb\u7ecd\u4e3b\u9898\u3002",
+          timestampSeconds: 12,
+        },
+      ],
+      keyQuotes: [
+        {
+          quoteOriginal: "Learning takes time.",
+          quoteZh: "\u5b66\u4e60\u9700\u8981\u65f6\u95f4\u3002",
+          timestampSeconds: 42,
+        },
+      ],
+      keyMoments: [12, 42, 9999],
+    },
+    120,
+  );
+
+  assert.equal(analysis.schemaVersion, 2);
+  assert.equal(analysis.chapters[0].timestamp, "0:12");
+  assert.equal(analysis.keyQuotes[0].quoteOriginal, "Learning takes time.");
+  assert.deepEqual(JSON.parse(JSON.stringify(analysis.keyMoments)), [12, 42]);
+  assert.equal(sidepanel.isCurrentAnalysisSchema(analysis), true);
+  assert.equal(
+    sidepanel.isCurrentAnalysisSchema({
+      chapters: [{ title: "Old chapter" }],
+      keyQuotes: [],
+    }),
+    false,
+  );
+  assert.throws(
+    () =>
+      background.validateAndFixTimestamps(
+        {
+          overallSummary: { original: "English only" },
+          chapters: [],
+          keyQuotes: [],
+        },
+        120,
+      ),
+    /incomplete bilingual summary/,
+  );
+});
+
 test("semantic segmentation rebuilds sentences across caption boundaries", () => {
   const { groupTranscriptEntries } = loadSidepanelHelpers();
   const segments = groupTranscriptEntries(

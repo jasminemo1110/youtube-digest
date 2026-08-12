@@ -35,7 +35,7 @@ test("bilingual explanations normalize into a stable learning record", () => {
   });
 });
 
-test("wordbook dedupes one timestamp but preserves a word in new contexts", () => {
+test("wordbook creates one stable ID per expression, video, and timestamp", async () => {
   const base = {
     explanation: {
       selectedText: "packed",
@@ -60,6 +60,21 @@ test("wordbook dedupes one timestamp but preserves a word in new contexts", () =
 
   assert.equal(wordbook.dedupeKey(first), wordbook.dedupeKey(duplicate));
   assert.notEqual(wordbook.dedupeKey(first), wordbook.dedupeKey(newContext));
+  const stableFirst = await wordbook.ensureStableRecordId(first);
+  const stableDuplicate = await wordbook.ensureStableRecordId(duplicate);
+  const stableNewContext = await wordbook.ensureStableRecordId(newContext);
+  assert.match(stableFirst.recordId, /^ytd-v1-[a-f0-9]{32}$/);
+  assert.equal(stableFirst.id, stableFirst.recordId);
+  assert.equal(stableFirst.recordId, stableDuplicate.recordId);
+  assert.notEqual(stableFirst.recordId, stableNewContext.recordId);
+
+  const normalizedVariant = await wordbook.ensureStableRecordId(
+    wordbook.createWordbookEntry({
+      ...base,
+      selectedText: "  PACKED  ",
+    }),
+  );
+  assert.equal(stableFirst.recordId, normalizedVariant.recordId);
   assert.equal(first.timestamp, "0:42");
   assert.equal(
     first.timestampedUrl,
@@ -67,8 +82,8 @@ test("wordbook dedupes one timestamp but preserves a word in new contexts", () =
   );
 });
 
-test("Markdown export matches the English Vault vocabulary columns", () => {
-  const entry = wordbook.createWordbookEntry({
+test("Markdown export keeps one table and embeds a hidden stable ID", async () => {
+  const entry = await wordbook.ensureStableRecordId(wordbook.createWordbookEntry({
     explanation: {
       selectedText: "cut | corners",
       entryType: "expression",
@@ -83,13 +98,15 @@ test("Markdown export matches the English Vault vocabulary columns", () => {
     videoTitle: "Building [Carefully]",
     timestampSeconds: 75,
     createdAt: new Date(2026, 7, 12).getTime(),
-  });
+  }));
   const markdown = wordbook.buildWordbookMarkdown([entry]);
 
   assert.match(
     markdown,
     /\| Date \| Word \/ Phrase \| Pronunciation \/ 音标 \| Meaning \| 中文提示 \| Natural Example \/ 例句与翻译 \| Source \|/,
   );
+  assert.match(markdown, /english-vault\/wordbook/);
+  assert.match(markdown, /<!-- ytd-id:ytd-v1-[a-f0-9]{32} -->/);
   assert.match(markdown, /cut \\\| corners/);
   assert.match(markdown, /We should not cut \\\| corners\.<br>我们不应该偷工减料。/);
   assert.match(

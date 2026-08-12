@@ -29,6 +29,8 @@ let isAnalysisLoading = false; // Track if analysis is in progress
 let youtubeTabId = null; // Store the YouTube tab ID for reliable messaging
 let errorAction = null;
 let showAllWordbookEntries = false;
+const ANALYSIS_SCHEMA_VERSION = 2;
+let currentOverviewMode = "bilingual";
 
 // --- Translation state ---
 // The public transcript control intentionally supports only the original
@@ -388,6 +390,11 @@ function setupEventListeners() {
       handleTranscriptModeChange(button.dataset.transcriptMode);
     });
   });
+  document.querySelectorAll(".overview-mode-btn").forEach((button) => {
+    button.addEventListener("click", () => {
+      handleOverviewModeChange(button.dataset.overviewMode);
+    });
+  });
 
   // Follow playback button — re-enables auto-scroll after user scrolled away
   document
@@ -584,7 +591,9 @@ async function startDigest(videoId, videoUrl) {
     debugLog("Loading from cache:", videoId);
     currentVideoId = videoId;
     currentVideoUrl = videoUrl;
-    currentAnalysis = cached.analysis || null;
+    currentAnalysis = isCurrentAnalysisSchema(cached.analysis)
+      ? cached.analysis
+      : null;
     currentTranscript = cached.transcript;
     currentTranscriptText = cached.transcriptText;
     currentTranscriptTimestamped = cached.transcriptTimestamped;
@@ -696,10 +705,82 @@ async function startDigest(videoId, videoUrl) {
 // ============================================================
 
 /**
- * Renders the analysis results into the Overview tab.
- * Shows chapters and key quotes only.
+ * Returns true only for the current bilingual analysis schema. Older cached
+ * English-only analyses are ignored while their transcript cache is preserved.
+ */
+function isCurrentAnalysisSchema(analysis) {
+  return Boolean(
+    analysis &&
+      analysis.schemaVersion === ANALYSIS_SCHEMA_VERSION &&
+      analysis.overallSummary?.original &&
+      analysis.overallSummary?.zh &&
+      Array.isArray(analysis.chapters) &&
+      Array.isArray(analysis.keyQuotes),
+  );
+}
+
+function setOverviewModeButtons(mode) {
+  document.querySelectorAll(".overview-mode-btn").forEach((button) => {
+    const active = button.dataset.overviewMode === mode;
+    button.classList.toggle("active", active);
+    button.setAttribute("aria-pressed", String(active));
+  });
+}
+
+function getOverviewModeParts(original, zh, mode) {
+  const originalText = String(original || "").trim();
+  const zhText = String(zh || "").trim();
+  return {
+    original: mode === "zh" ? "" : originalText,
+    zh: mode === "original" ? "" : zhText,
+  };
+}
+
+function getOverviewCopyText(original, zh, mode) {
+  const parts = getOverviewModeParts(original, zh, mode);
+  return [parts.original, parts.zh].filter(Boolean).join("\n");
+}
+
+function renderOverviewLanguagePair(
+  original,
+  zh,
+  mode,
+  originalClass,
+  zhClass,
+) {
+  const parts = getOverviewModeParts(original, zh, mode);
+  return [
+    parts.original
+      ? `<span class="${originalClass} overview-original">${escapeHtml(parts.original)}</span>`
+      : "",
+    parts.zh
+      ? `<span class="${zhClass} overview-zh">${escapeHtml(parts.zh)}</span>`
+      : "",
+  ].join("");
+}
+
+function handleOverviewModeChange(mode) {
+  if (!["original", "zh", "bilingual"].includes(mode)) return;
+  currentOverviewMode = mode;
+  setOverviewModeButtons(mode);
+  if (currentAnalysis) renderAnalysisResults(currentAnalysis);
+}
+
+/**
+ * Renders the bilingual overall summary, chapters, and key quotes.
  */
 function renderAnalysisResults(analysis) {
+  const summary = document.getElementById("overallSummary");
+  if (summary) {
+    summary.innerHTML = renderOverviewLanguagePair(
+      analysis.overallSummary?.original,
+      analysis.overallSummary?.zh,
+      currentOverviewMode,
+      "overview-summary-original",
+      "overview-summary-zh",
+    );
+  }
+
   // Chapters
   const chapterList = document.getElementById("chapterList");
   chapterList.innerHTML = "";
@@ -710,8 +791,8 @@ function renderAnalysisResults(analysis) {
     li.innerHTML = `
       <span class="chapter-timestamp">${escapeHtml(chapter.timestamp)}</span>
       <div class="chapter-content">
-        <span class="chapter-title">${escapeHtml(chapter.title)}</span>
-        <span class="chapter-summary">${escapeHtml(chapter.summary || "")}</span>
+        ${renderOverviewLanguagePair(chapter.titleOriginal, chapter.titleZh, currentOverviewMode, "chapter-title", "chapter-title chapter-title-zh")}
+        ${renderOverviewLanguagePair(chapter.summaryOriginal, chapter.summaryZh, currentOverviewMode, "chapter-summary", "chapter-summary chapter-summary-zh")}
       </div>
     `;
     li.addEventListener("click", () => {
@@ -736,7 +817,7 @@ function renderAnalysisResults(analysis) {
     div.className = "quote-item";
     div.dataset.seconds = quote.timestampSeconds;
     div.innerHTML = `
-      <div class="quote-text">${escapeHtml(quote.quote)}</div>
+      <div class="quote-text">${renderOverviewLanguagePair(quote.quoteOriginal, quote.quoteZh, currentOverviewMode, "quote-original", "quote-translation")}</div>
       <div class="quote-meta">
         <span class="quote-timestamp">${escapeHtml(quote.timestamp)}</span>
         <div class="quote-actions">
@@ -758,7 +839,13 @@ function renderAnalysisResults(analysis) {
     quoteCopyBtn.addEventListener("click", async (e) => {
       e.stopPropagation();
       try {
-        await navigator.clipboard.writeText(quote.quote);
+        await navigator.clipboard.writeText(
+          getOverviewCopyText(
+            quote.quoteOriginal,
+            quote.quoteZh,
+            currentOverviewMode,
+          ),
+        );
         quoteCopyBtn.textContent = "✓ Copied";
         setTimeout(() => {
           quoteCopyBtn.textContent = "⧉ Copy";
@@ -1033,9 +1120,11 @@ async function triggerAnalysis() {
   isAnalysisLoading = true;
 
   // Show loading indicators in the Overview tab
+  const overallSummary = document.getElementById("overallSummary");
   const chapterList = document.getElementById("chapterList");
   const quotesList = document.getElementById("quotesList");
 
+  if (overallSummary) overallSummary.textContent = "Loading bilingual overview...";
   if (chapterList)
     chapterList.innerHTML =
       '<li class="chapter-item" style="color: var(--text-muted); border: none;">Loading chapters...</li>';
@@ -1054,6 +1143,8 @@ async function triggerAnalysis() {
     });
 
     if (!analysisResult.success) {
+      if (overallSummary)
+        overallSummary.textContent = `Analysis failed: ${analysisResult.error || "Unknown error"}`;
       if (chapterList)
         chapterList.innerHTML = `<li class="chapter-item" style="color: var(--accent); border: none;">Analysis failed: ${escapeHtml(analysisResult.error || "Unknown error")}</li>`;
       isAnalysisLoading = false;
@@ -1068,6 +1159,7 @@ async function triggerAnalysis() {
     await saveToCache(currentVideoId);
   } catch (error) {
     console.error("[YouTube Digest Panel] Analysis error:", error);
+    if (overallSummary) overallSummary.textContent = `Error: ${error.message}`;
     if (chapterList)
       chapterList.innerHTML = `<li class="chapter-item" style="color: var(--accent); border: none;">Error: ${escapeHtml(error.message)}</li>`;
   }
@@ -2318,4 +2410,7 @@ globalThis.__YTD_TRANSCRIPT_TESTING__ = {
   alignTranslatedSegmentBatch,
   renderSubtitleInlineMarkup,
   renderTranscriptSegmentContent,
+  getOverviewModeParts,
+  getOverviewCopyText,
+  isCurrentAnalysisSchema,
 };
