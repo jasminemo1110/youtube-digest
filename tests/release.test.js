@@ -216,6 +216,7 @@ test("runtime has no source-file credential dependency or retired model", () => 
     "background.js",
     "content.js",
     "sidepanel.js",
+    "wordbook.js",
     "options.js",
     "settings.js",
   ]

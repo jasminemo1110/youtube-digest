@@ -93,8 +93,13 @@ Keys and settings are stored in Chrome's local extension storage on your device.
 2. Click the YouTube Digest extension icon to open the side panel.
 3. Read the timestamped transcript, or choose **Original**, **中文**, or **双语**.
 4. Open **Overview** when you want AI-generated chapters and key quotes.
-5. Select transcript text when you want an AI explanation.
-6. Save a note from the player or a key quote, then revisit it from **Notes**.
+5. Select transcript text for a concise English explanation, Chinese explanation,
+   pronunciation when relevant, and a translated source sentence.
+6. Choose **Add to Wordbook** in the explanation, then revisit the saved word,
+   source sentence, and timestamp from **Wordbook**.
+7. Export the complete wordbook as an Obsidian-friendly Markdown table whose
+   fields match an English-learning vocabulary archive.
+8. Save a note from the player or a key quote, then revisit it from **Notes**.
 
 ## What works today
 
@@ -102,7 +107,9 @@ Keys and settings are stored in Chrome's local extension storage on your device.
 - Standard `youtube.com/watch` video pages.
 - Native subtitle tracks returned by Supadata. YouTube Digest prefers English when available, but may show another native language.
 - Original, Simplified Chinese, and aligned bilingual transcript views.
-- AI overviews, selected-text explanations, translation, and automatic note polishing.
+- AI overviews, bilingual selected-text explanations, translation, and automatic note polishing.
+- A local wordbook with contextual explanations, source sentences, video timestamps,
+  duplicate protection, and Obsidian-friendly Markdown export.
 - Local notes and a local cache for recent transcript and digest results.
 - DeepSeek V4 Flash for all published AI features. Other providers require a local code adaptation and are not supported by this published version.
 
@@ -148,8 +155,8 @@ YouTube Digest uses plain HTML, CSS, and JavaScript with no build step, so it is
 
 - Add more translation languages and let each person choose a learning language.
 - Create customized summary templates for lectures, interviews, tutorials, reviews, or research talks.
-- Build a vocabulary notebook that saves a word, its sentence, meaning, and video timestamp.
-- Export notes and vocabulary to Markdown, CSV, Anki, or another study tool.
+- Extend the vocabulary notebook with search, review states, or spaced repetition.
+- Export notes and vocabulary to CSV, Anki, or another study tool.
 - Add personal topic filters that highlight the chapters most relevant to a goal.
 - Add optional local-model support for a different privacy and cost tradeoff.
 - Improve accessibility with keyboard navigation, font controls, and higher-contrast themes.
@@ -165,7 +172,7 @@ YouTube Digest makes provider requests directly from the extension:
 1. It sends a canonical YouTube watch URL to Supadata to request the native transcript.
 2. It sends the transcript and relevant video metadata to DeepSeek when you request AI features.
 3. Focused features send only the content they need, such as selected text with context or small transcript batches for translation.
-4. It stores keys, settings, notes, and recent cache entries locally in Chrome.
+4. It stores keys, settings, notes, wordbook entries, and recent cache entries locally in Chrome.
 
 There is no YouTube Digest account system, advertising, analytics, or telemetry. Supadata and DeepSeek still receive data under their own terms and privacy policies. See [PRIVACY.md](PRIVACY.md) for details.
 

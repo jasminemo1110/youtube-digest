@@ -13,7 +13,7 @@
 
 // Import safe defaults and validation helpers. Secret keys live in
 // chrome.storage.local and are never part of the extension source.
-importScripts("settings.js");
+importScripts("settings.js", "wordbook.js");
 
 const DEBUG = false;
 const AI_PROVIDER_IDLE_TIMEOUT_MS = 50_000;
@@ -328,6 +328,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       message.selectedText,
       message.transcriptContext,
       message.videoTitle,
+      message.sourceSentence,
     )
       .then(sendResponse)
       .catch((err) => sendResponse({ error: err.message }));
@@ -358,6 +359,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (message.action === "deleteNote") {
     // Delete a specific note
     handleDeleteNote(message.noteId)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
+  if (message.action === "saveWordbookEntry") {
+    handleSaveWordbookEntry(message.entry)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
+  if (message.action === "getWordbookEntries") {
+    handleGetWordbookEntries(message.videoId)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
+  if (message.action === "deleteWordbookEntry") {
+    handleDeleteWordbookEntry(message.entryId)
       .then(sendResponse)
       .catch((err) => sendResponse({ success: false, error: err.message }));
     return true;
@@ -1364,6 +1386,7 @@ async function handleExplainSelection(
   selectedText,
   transcriptContext,
   videoTitle,
+  sourceSentence,
 ) {
   try {
     const settings = await getSettings();
@@ -1379,6 +1402,7 @@ async function handleExplainSelection(
       videoTitle: videoTitle || "Unknown",
       selectedText,
       transcriptContext: transcriptContext || "None",
+      sourceSentence: sourceSentence || "None",
     };
     const systemPrompt = await loadPromptSection(
       "explain.md",
@@ -1392,24 +1416,91 @@ async function handleExplainSelection(
     );
 
     debugLog("[YouTube Digest] Requesting selection explanation");
-    const { text: explanation } = await requestAiCompletion({
-      maxTokens: 1024,
+    const { text: explanationText } = await requestAiCompletion({
+      maxTokens: 1600,
+      responseFormat: { type: "json_object" },
       messages: [
         { role: "system", content: systemPrompt },
         { role: "user", content: userPrompt },
       ],
     });
 
-    return {
-      success: true,
-      explanation: explanation.trim(),
-    };
+    const parsed = parseLooseJson(explanationText);
+    const explanation = YTD_WORDBOOK.normalizeExplanation(
+      parsed,
+      selectedText,
+      sourceSentence,
+    );
+    if (!explanation.englishExplanation || !explanation.chineseExplanation) {
+      throw new Error("DeepSeek returned an incomplete bilingual explanation.");
+    }
+
+    return { success: true, explanation };
   } catch (error) {
     console.error("Explain selection error:", error);
     return {
       success: false,
       error: error.message || "Failed to explain selection",
     };
+  }
+}
+
+const WORDBOOK_STORAGE_KEY = "ytd_wordbook";
+const WORDBOOK_ENTRY_LIMIT = 500;
+
+async function handleSaveWordbookEntry(entryValue) {
+  try {
+    const entry = YTD_WORDBOOK.createWordbookEntry(entryValue);
+    const result = await chrome.storage.local.get(WORDBOOK_STORAGE_KEY);
+    const entries = Array.isArray(result[WORDBOOK_STORAGE_KEY])
+      ? result[WORDBOOK_STORAGE_KEY]
+      : [];
+    const key = YTD_WORDBOOK.dedupeKey(entry);
+    const duplicate = entries.find(
+      (existing) => YTD_WORDBOOK.dedupeKey(existing) === key,
+    );
+    if (duplicate) {
+      return { success: true, duplicate: true, entry: duplicate };
+    }
+
+    entries.unshift(entry);
+    if (entries.length > WORDBOOK_ENTRY_LIMIT) {
+      entries.splice(WORDBOOK_ENTRY_LIMIT);
+    }
+    await chrome.storage.local.set({ [WORDBOOK_STORAGE_KEY]: entries });
+    chrome.runtime
+      .sendMessage({ action: "wordbookEntrySaved", entry })
+      .catch(() => {});
+    return { success: true, duplicate: false, entry };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+
+async function handleGetWordbookEntries(videoId) {
+  try {
+    const result = await chrome.storage.local.get(WORDBOOK_STORAGE_KEY);
+    let entries = Array.isArray(result[WORDBOOK_STORAGE_KEY])
+      ? result[WORDBOOK_STORAGE_KEY]
+      : [];
+    if (videoId) entries = entries.filter((entry) => entry.videoId === videoId);
+    return { success: true, entries };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+
+async function handleDeleteWordbookEntry(entryId) {
+  try {
+    const result = await chrome.storage.local.get(WORDBOOK_STORAGE_KEY);
+    const entries = Array.isArray(result[WORDBOOK_STORAGE_KEY])
+      ? result[WORDBOOK_STORAGE_KEY]
+      : [];
+    const filtered = entries.filter((entry) => entry.id !== entryId);
+    await chrome.storage.local.set({ [WORDBOOK_STORAGE_KEY]: filtered });
+    return { success: true };
+  } catch (error) {
+    return { success: false, error: error.message };
   }
 }
 

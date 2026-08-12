@@ -28,6 +28,7 @@ let currentVideoDuration = 0;
 let isAnalysisLoading = false; // Track if analysis is in progress
 let youtubeTabId = null; // Store the YouTube tab ID for reliable messaging
 let errorAction = null;
+let showAllWordbookEntries = false;
 
 // --- Translation state ---
 // The public transcript control intentionally supports only the original
@@ -268,6 +269,10 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     loadNotes(filterAll ? null : currentVideoId);
     sendResponse({ success: true });
   }
+  if (message.action === "wordbookEntrySaved") {
+    loadWordbookEntries(showAllWordbookEntries ? null : currentVideoId);
+    sendResponse({ success: true });
+  }
   return false;
 });
 
@@ -408,6 +413,22 @@ function setupEventListeners() {
     setNotesFilter(true);
     loadNotes(null); // Load all notes
   });
+
+  document
+    .getElementById("wordbookFilterThis")
+    ?.addEventListener("click", () => {
+      setWordbookFilter(false);
+      loadWordbookEntries(currentVideoId);
+    });
+  document
+    .getElementById("wordbookFilterAll")
+    ?.addEventListener("click", () => {
+      setWordbookFilter(true);
+      loadWordbookEntries(null);
+    });
+  document
+    .getElementById("exportWordbookBtn")
+    ?.addEventListener("click", exportWordbookMarkdown);
 }
 
 function setNotesFilter(showAll) {
@@ -417,6 +438,22 @@ function setNotesFilter(showAll) {
   thisVideoButton?.setAttribute("aria-pressed", String(!showAll));
   allNotesButton?.classList.toggle("active", showAll);
   allNotesButton?.setAttribute("aria-pressed", String(showAll));
+}
+
+function setWordbookFilter(showAll) {
+  showAllWordbookEntries = Boolean(showAll);
+  const thisVideoButton = document.getElementById("wordbookFilterThis");
+  const allWordsButton = document.getElementById("wordbookFilterAll");
+  thisVideoButton?.classList.toggle("active", !showAllWordbookEntries);
+  thisVideoButton?.setAttribute(
+    "aria-pressed",
+    String(!showAllWordbookEntries),
+  );
+  allWordsButton?.classList.toggle("active", showAllWordbookEntries);
+  allWordsButton?.setAttribute(
+    "aria-pressed",
+    String(showAllWordbookEntries),
+  );
 }
 
 // ============================================================
@@ -582,6 +619,7 @@ async function startDigest(videoId, videoUrl) {
 
     // Load notes for this video
     loadNotes(videoId);
+    loadWordbookEntries(showAllWordbookEntries ? null : videoId);
 
     // Setup explain feature
     setupExplainFeature();
@@ -640,6 +678,7 @@ async function startDigest(videoId, videoUrl) {
 
   // Load notes for this video
   loadNotes(videoId);
+  loadWordbookEntries(showAllWordbookEntries ? null : videoId);
 
   // Setup explain feature for text selection
   setupExplainFeature();
@@ -845,10 +884,12 @@ function renderTranscript() {
   // Group entries using smart sentence-boundary + time-guardrail logic
   const grouped = groupTranscriptEntries(currentTranscript);
 
-  grouped.forEach((group) => {
+  grouped.forEach((group, index) => {
     const div = document.createElement("div");
     div.className = "transcript-entry";
     div.dataset.seconds = group.start;
+    div.dataset.segmentId = group.id;
+    div.dataset.segmentIndex = index;
 
     const minutes = Math.floor(group.start / 60);
     const seconds = Math.floor(group.start % 60);
@@ -975,6 +1016,9 @@ function switchTab(tabName) {
   // Lazy-load LLM analysis when user switches to Overview tab
   if (tabName === "overview" && !currentAnalysis && !isAnalysisLoading) {
     triggerAnalysis();
+  }
+  if (tabName === "wordbook") {
+    loadWordbookEntries(showAllWordbookEntries ? null : currentVideoId);
   }
 }
 
@@ -1195,7 +1239,7 @@ function setupExplainFeature() {
   tooltip.style.display = "none";
   document.body.appendChild(tooltip);
 
-  let selectedText = "";
+  let selectedDetails = null;
 
   // Interacting with Explain must preserve the transcript selection and stay
   // isolated from document/row click behavior.
@@ -1217,10 +1261,20 @@ function setupExplainFeature() {
 
     // Only show if selecting within transcript
     const isInTranscript = transcriptList.contains(selection.anchorNode);
+    const anchorElement =
+      selection.anchorNode?.nodeType === Node.ELEMENT_NODE
+        ? selection.anchorNode
+        : selection.anchorNode?.parentElement;
+    const isTranslatedText = Boolean(
+      anchorElement?.closest?.(".transcript-translation"),
+    );
+    const isTimestamp = Boolean(anchorElement?.closest?.(".transcript-time"));
 
-    // Allow any selection length (removed 10+ char requirement)
-    if (text.length > 0 && isInTranscript) {
-      selectedText = text;
+    // The learning flow is built around English source text. In bilingual mode
+    // the translated line remains selectable for copying, but Explain appears
+    // only on the original transcript (and never on the timestamp label).
+    if (text.length > 0 && isInTranscript && !isTranslatedText && !isTimestamp) {
+      selectedDetails = getTranscriptSelectionDetails(selection, text);
 
       // Position the tooltip near the selection
       const range = selection.getRangeAt(0);
@@ -1247,17 +1301,19 @@ function setupExplainFeature() {
     .addEventListener("click", async (event) => {
       event.preventDefault();
       event.stopPropagation();
-      if (!selectedText) return;
+      if (!selectedDetails) return;
 
       tooltip.style.display = "none";
-      await showExplanation(selectedText);
+      await showExplanation(selectedDetails);
     });
 }
 
 /**
  * Shows the explanation modal and fetches it from the configured AI provider.
  */
-async function showExplanation(selectedText) {
+async function showExplanation(selectionDetails) {
+  const { selectedText, sourceSentence, timestampSeconds, transcriptContext } =
+    selectionDetails;
   // Create modal
   const modal = document.createElement("div");
   modal.id = "explainModal";
@@ -1288,9 +1344,6 @@ async function showExplanation(selectedText) {
     if (e.target === modal) modal.remove();
   });
 
-  // Get some context around the selection from the transcript
-  const transcriptContext = getTranscriptContext(selectedText);
-
   // Fetch explanation
   try {
     const result = await chrome.runtime.sendMessage({
@@ -1298,11 +1351,43 @@ async function showExplanation(selectedText) {
       selectedText: selectedText,
       transcriptContext: transcriptContext,
       videoTitle: currentVideoTitle,
+      sourceSentence,
     });
 
     const contentDiv = document.getElementById("explanationContent");
+    if (!contentDiv) return;
     if (result.success) {
-      contentDiv.innerHTML = `<div class="explain-text">${escapeHtml(result.explanation).replace(/\n\n/g, "</p><p>").replace(/\n/g, "<br>")}</div>`;
+      const explanation = result.explanation;
+      contentDiv.innerHTML = `
+        <div class="explain-meta">
+          <span class="explain-type">${escapeHtml(explanation.entryType)}</span>
+          ${explanation.pronunciation ? `<span class="explain-pronunciation">${escapeHtml(explanation.pronunciation)}</span>` : ""}
+        </div>
+        <div class="explain-block">
+          <div class="explain-label">Simple English</div>
+          <div class="explain-text">${escapeHtml(explanation.englishExplanation)}</div>
+        </div>
+        <div class="explain-block">
+          <div class="explain-label">中文解释</div>
+          <div class="explain-text">${escapeHtml(explanation.chineseExplanation)}</div>
+        </div>
+        ${explanation.usageNote ? `<div class="explain-block"><div class="explain-label">Usage note · 用法提示</div><div class="explain-text">${escapeHtml(explanation.usageNote)}</div></div>` : ""}
+        <div class="explain-source">
+          <div class="explain-label">In this video · 视频原句</div>
+          <div class="explain-source-en">${escapeHtml(explanation.sourceSentence || sourceSentence)}</div>
+          ${explanation.sourceSentenceZh ? `<div class="explain-source-zh">${escapeHtml(explanation.sourceSentenceZh)}</div>` : ""}
+          <button class="explain-timestamp" type="button">▶ ${escapeHtml(YTD_WORDBOOK.formatTimestamp(timestampSeconds))}</button>
+        </div>
+        <button class="add-wordbook-btn" id="addWordbookBtn" type="button">＋ Add to Wordbook</button>
+      `;
+      contentDiv
+        .querySelector(".explain-timestamp")
+        ?.addEventListener("click", () => seekTo(timestampSeconds));
+      contentDiv
+        .querySelector("#addWordbookBtn")
+        ?.addEventListener("click", (event) =>
+          saveExplainedSelection(event.currentTarget, explanation, selectionDetails),
+        );
     } else {
       contentDiv.innerHTML = `<div class="explain-error">Failed to get explanation: ${escapeHtml(result.error)}</div>`;
     }
@@ -1313,19 +1398,66 @@ async function showExplanation(selectedText) {
 }
 
 /**
- * Gets surrounding context from the transcript for the selected text.
+ * Captures the semantic transcript row behind a selection. This preserves the
+ * English source sentence and timestamp even in aligned bilingual mode.
  */
-function getTranscriptContext(selectedText) {
-  const fullText = currentTranscriptText || "";
-  const index = fullText.indexOf(selectedText);
+function getTranscriptSelectionDetails(selection, selectedText) {
+  const startNode = selection?.rangeCount
+    ? selection.getRangeAt(0).startContainer
+    : selection?.anchorNode;
+  const startElement =
+    startNode?.nodeType === Node.ELEMENT_NODE
+      ? startNode
+      : startNode?.parentElement;
+  const row = startElement?.closest?.(".transcript-entry");
+  const segments = getActiveTranscriptSegments();
+  const segmentIndex = Math.max(0, Number(row?.dataset.segmentIndex) || 0);
+  const segment = segments[segmentIndex] || null;
+  const contextStart = Math.max(0, segmentIndex - 1);
+  const contextEnd = Math.min(segments.length, segmentIndex + 2);
+  const context = segments
+    .slice(contextStart, contextEnd)
+    .map((item) => item.text)
+    .join(" ");
 
-  if (index === -1) return "";
+  return {
+    selectedText: String(selectedText || "").trim().slice(0, 300),
+    sourceSentence: segment?.text || String(selectedText || "").trim(),
+    timestampSeconds: Math.max(
+      0,
+      Number(row?.dataset.seconds ?? segment?.start) || 0,
+    ),
+    transcriptContext: context || currentTranscriptText?.slice(0, 600) || "",
+  };
+}
 
-  // Get 200 chars before and after
-  const start = Math.max(0, index - 200);
-  const end = Math.min(fullText.length, index + selectedText.length + 200);
-
-  return fullText.substring(start, end);
+async function saveExplainedSelection(button, explanation, selectionDetails) {
+  if (!button || button.disabled) return;
+  button.disabled = true;
+  button.textContent = "Saving…";
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "saveWordbookEntry",
+      entry: {
+        explanation,
+        selectedText: selectionDetails.selectedText,
+        sourceSentence: selectionDetails.sourceSentence,
+        timestampSeconds: selectionDetails.timestampSeconds,
+        videoId: currentVideoId,
+        videoUrl: currentVideoUrl,
+        videoTitle: currentVideoTitle,
+        channelName: currentChannelName,
+      },
+    });
+    if (!result.success) throw new Error(result.error || "Could not save word");
+    button.textContent = result.duplicate
+      ? "✓ Already in Wordbook"
+      : "✓ Added to Wordbook";
+    loadWordbookEntries(showAllWordbookEntries ? null : currentVideoId);
+  } catch (error) {
+    button.disabled = false;
+    button.textContent = `Retry: ${error.message}`;
+  }
 }
 
 // ============================================================
@@ -1581,6 +1713,110 @@ async function deleteNote(noteId) {
     });
   } catch (error) {
     console.error("[YouTube Digest Panel] Delete note error:", error);
+  }
+}
+
+// ============================================================
+// WORDBOOK
+// ============================================================
+
+async function loadWordbookEntries(videoId) {
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "getWordbookEntries",
+      videoId,
+    });
+    if (result.success) renderWordbookEntries(result.entries, videoId);
+  } catch (error) {
+    console.error("[YouTube Digest Panel] Load wordbook error:", error);
+  }
+}
+
+function renderWordbookEntries(entries, filteredVideoId) {
+  const list = document.getElementById("wordbookList");
+  const intro = document.getElementById("wordbookIntro");
+  if (!list || !intro) return;
+  list.innerHTML = "";
+
+  if (!Array.isArray(entries) || entries.length === 0) {
+    intro.style.display = "block";
+    intro.textContent = filteredVideoId
+      ? "No words from this video yet. Select English text, choose Explain, then add it to your Wordbook."
+      : "Your Wordbook is empty. Save a bilingual explanation from any video to begin.";
+    return;
+  }
+
+  intro.style.display = "none";
+  entries.forEach((entry) => {
+    const item = document.createElement("article");
+    item.className = "wordbook-item";
+    item.innerHTML = `
+      <div class="wordbook-item-header">
+        <div class="wordbook-term-wrap">
+          <span class="wordbook-term">${escapeHtml(entry.selectedText)}</span>
+          ${entry.pronunciation ? `<span class="wordbook-pronunciation">${escapeHtml(entry.pronunciation)}</span>` : ""}
+          <span class="wordbook-type">${escapeHtml(entry.entryType || "phrase")}</span>
+        </div>
+        <button class="note-delete wordbook-delete" data-id="${escapeHtml(entry.id)}" type="button" title="Delete word">✕</button>
+      </div>
+      <div class="wordbook-explanation-en">${escapeHtml(entry.englishExplanation)}</div>
+      <div class="wordbook-explanation-zh">${escapeHtml(entry.chineseExplanation)}</div>
+      ${entry.usageNote ? `<div class="wordbook-usage"><strong>Usage:</strong> ${escapeHtml(entry.usageNote)}</div>` : ""}
+      <div class="wordbook-example">
+        <div>${escapeHtml(entry.sourceSentence)}</div>
+        ${entry.sourceSentenceZh ? `<div class="wordbook-example-zh">${escapeHtml(entry.sourceSentenceZh)}</div>` : ""}
+      </div>
+      <div class="wordbook-source">
+        <button class="note-timestamp wordbook-play" type="button">${escapeHtml(entry.timestamp)}</button>
+        <span class="note-video-title">${escapeHtml(entry.videoTitle)}</span>
+      </div>
+    `;
+    item.querySelector(".wordbook-play")?.addEventListener("click", () => {
+      playNote(entry);
+    });
+    item.querySelector(".wordbook-delete")?.addEventListener("click", async () => {
+      await deleteWordbookEntry(entry.id);
+      loadWordbookEntries(filteredVideoId);
+    });
+    list.appendChild(item);
+  });
+}
+
+async function deleteWordbookEntry(entryId) {
+  try {
+    await chrome.runtime.sendMessage({
+      action: "deleteWordbookEntry",
+      entryId,
+    });
+  } catch (error) {
+    console.error("[YouTube Digest Panel] Delete wordbook entry error:", error);
+  }
+}
+
+async function exportWordbookMarkdown() {
+  const button = document.getElementById("exportWordbookBtn");
+  const originalText = button?.textContent || "Export Markdown";
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "getWordbookEntries",
+      videoId: null,
+    });
+    if (!result.success) throw new Error(result.error || "Could not load words");
+    if (!result.entries.length) {
+      if (button) button.textContent = "Nothing to export";
+      return;
+    }
+    const markdown = YTD_WORDBOOK.buildWordbookMarkdown(result.entries);
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTextFile(markdown, `youtube-digest-wordbook-${date}.md`);
+    if (button) button.textContent = "✓ Exported";
+  } catch (error) {
+    console.error("[YouTube Digest Panel] Export wordbook error:", error);
+    if (button) button.textContent = "Export failed";
+  } finally {
+    setTimeout(() => {
+      if (button) button.textContent = originalText;
+    }, 2000);
   }
 }
 

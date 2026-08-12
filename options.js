@@ -48,9 +48,10 @@ const YTD_OPTIONS = (() => {
       copyCustomizationPrompt: "Copy edited prompt",
       localData: "Local data",
       localDataHelp:
-        "Digests, translations, and notes are stored only in this Chrome profile. You can remove them at any time.",
+        "Digests, translations, notes, and wordbook entries are stored only in this Chrome profile. You can remove them at any time.",
       clearCache: "Clear cached digests",
       deleteNotes: "Delete all notes",
+      deleteWordbook: "Delete wordbook",
       resetData: "Reset extension data",
       footer:
         'Read <a href="PRIVACY.md" target="_blank">PRIVACY.md</a> in the repository for the complete data-flow description.',
@@ -68,6 +69,7 @@ const YTD_OPTIONS = (() => {
       clearedDigests: ({ count }) =>
         `Cleared ${count} cached digest${count === 1 ? "" : "s"}.`,
       notesDeleted: "Deleted all saved notes.",
+      wordbookDeleted: "Deleted all saved wordbook entries.",
       resetConfirm:
         "Delete API keys, cached digests, translations, and saved notes from this Chrome profile?",
       allDataDeleted: "All YouTube Digest data was deleted.",
@@ -116,9 +118,10 @@ const YTD_OPTIONS = (() => {
       copyCustomizationPrompt: "复制编辑后的提示词",
       localData: "本地数据",
       localDataHelp:
-        "摘要、翻译和笔记仅保存在当前 Chrome 个人资料中。你可以随时删除。",
+        "摘要、翻译、笔记和单词本仅保存在当前 Chrome 个人资料中。你可以随时删除。",
       clearCache: "清除缓存的摘要",
       deleteNotes: "删除全部笔记",
+      deleteWordbook: "删除单词本",
       resetData: "重置扩展数据",
       footer:
         '完整数据流说明请参阅仓库中的 <a href="PRIVACY.md" target="_blank">PRIVACY.md</a>。',
@@ -134,6 +137,7 @@ const YTD_OPTIONS = (() => {
       copyFailed: "无法复制提示词。请选中提示词文本并手动复制。",
       clearedDigests: ({ count }) => `已清除 ${count} 条缓存摘要。`,
       notesDeleted: "已删除全部已保存的笔记。",
+      wordbookDeleted: "已删除全部单词本内容。",
       resetConfirm:
         "要从当前 Chrome 个人资料中删除 API 密钥、缓存摘要、翻译和已保存的笔记吗？",
       allDataDeleted: "已删除全部 YouTube Digest 数据。",
@@ -491,6 +495,11 @@ const YTD_OPTIONS = (() => {
       setStatus(dataStatus, "notesDeleted");
     }
 
+    async function clearWordbook() {
+      await storage.remove("ytd_wordbook");
+      setStatus(dataStatus, "wordbookDeleted");
+    }
+
     async function resetAllData() {
       const confirmed = root.confirm(
         translate(currentLanguage, "resetConfirm"),
@@ -512,6 +521,9 @@ const YTD_OPTIONS = (() => {
       .getElementById("clearCacheBtn")
       .addEventListener("click", clearCachedDigests);
     doc.getElementById("clearNotesBtn").addEventListener("click", clearNotes);
+    doc
+      .getElementById("clearWordbookBtn")
+      .addEventListener("click", clearWordbook);
     doc.getElementById("resetBtn").addEventListener("click", resetAllData);
     for (const button of languageButtons) {
       button.addEventListener("click", async () => {

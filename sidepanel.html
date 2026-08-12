@@ -33,6 +33,7 @@
         <button class="tab active" data-tab="transcript">Transcript</button>
         <button class="tab" data-tab="overview">Overview</button>
         <button class="tab" data-tab="notes">Notes</button>
+        <button class="tab" data-tab="wordbook">Wordbook</button>
       </div>
     </div>
 
@@ -192,6 +193,37 @@
             <div id="notesList"></div>
           </div>
         </div>
+
+        <!-- TAB: Wordbook -->
+        <div class="tab-panel" data-panel="wordbook">
+          <div class="section">
+            <div class="section-header wordbook-header">
+              <div class="section-title">My Wordbook</div>
+              <button class="enhance-btn" id="exportWordbookBtn" type="button">
+                Export Markdown
+              </button>
+            </div>
+            <div class="notes-filter wordbook-filter" role="group" aria-label="Wordbook filter">
+              <button
+                class="enhance-btn active"
+                id="wordbookFilterThis"
+                type="button"
+                aria-pressed="true"
+              >This Video</button>
+              <button
+                class="enhance-btn"
+                id="wordbookFilterAll"
+                type="button"
+                aria-pressed="false"
+              >All Words</button>
+            </div>
+            <p class="notes-intro" id="wordbookIntro">
+              Select an English word or expression in the transcript, choose
+              Explain, then add the bilingual explanation here.
+            </p>
+            <div id="wordbookList"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -205,6 +237,7 @@
     </button>
 
     <script src="settings.js"></script>
+    <script src="wordbook.js"></script>
     <script src="sidepanel.js"></script>
   </body>
 </html>

@@ -1,6 +1,6 @@
 # Privacy
 
-Effective: July 28, 2026
+Effective: August 12, 2026
 
 YouTube Digest is a GitHub-only, bring-your-own-key Chrome extension. It has no YouTube Digest account, developer-operated backend, analytics, advertising, or telemetry.
 
@@ -15,6 +15,7 @@ Depending on the feature you use, YouTube Digest handles:
 - transcript context around a timestamped note;
 - content you ask to translate;
 - notes you save;
+- bilingual explanations and wordbook entries you choose to save;
 - Supadata and DeepSeek configuration, including API keys; and
 - cached transcript, digest, and translation results.
 
@@ -29,7 +30,7 @@ YouTube Digest sends the canonical YouTube video URL to `https://api.supadata.ai
 The published version sends AI feature content to DeepSeek V4 Flash at `https://api.deepseek.com`:
 
 - transcript plus relevant title, channel, description, or duration for an overview;
-- selected text plus nearby transcript context for an explanation;
+- selected text, its source sentence, and nearby transcript context for a bilingual explanation;
 - small semantic transcript batches currently needed for progressive Chinese
   translation, or requested overview or explanation content;
 - nearby transcript context and video metadata when polishing a saved note.
@@ -46,6 +47,9 @@ YouTube Digest uses Chrome's local extension storage, not a YouTube Digest cloud
 
 - Supadata and DeepSeek settings and API keys remain on the device in Chrome's extension storage.
 - Saved notes remain until you delete them or remove/clear the extension's data. The extension keeps up to 100 notes.
+- Saved wordbook entries remain until you delete them, delete the wordbook from
+  Settings, or remove/clear the extension's data. The extension keeps up to 500
+  entries. Markdown export creates a local download only when you request it.
 - Recent transcript, digest, and per-segment translation cache entries are stored
   locally. The cache is limited to 20 videos, and entries older than 30 days are
   removed when the side panel opens.
@@ -55,7 +59,9 @@ Chrome extension storage is not a password vault. Anyone with sufficient access 
 To remove data:
 
 - delete individual saved notes in YouTube Digest;
-- use the Options page to clear cached digests, delete all notes, or reset all extension data;
+- delete individual wordbook entries in YouTube Digest;
+- use the Options page to clear cached digests, delete all notes, delete the
+  wordbook, or reset all extension data;
 - remove the extension or clear its stored data from Chrome to delete all local settings, keys, notes, and cache entries; and
 - revoke keys in the Supadata or DeepSeek dashboard to stop their future use.
 
@@ -66,7 +72,7 @@ Clearing local data does not delete information already processed or retained by
 YouTube Digest uses Chrome permissions for these purposes:
 
 - `sidePanel`: display the YouTube Digest interface beside YouTube.
-- `storage`: store settings, keys, notes, and cached results locally.
+- `storage`: store settings, keys, notes, wordbook entries, and cached results locally.
 - `tabs`: identify and interact with the active YouTube tab.
 - `scripting`: coordinate the extension's YouTube page controls.
 - YouTube host access: read the active video's URL and metadata and provide timestamp controls.
