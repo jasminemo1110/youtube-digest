@@ -11,6 +11,7 @@
   const MAX_WORD = 300;
   const MAX_EXPLANATION = 2000;
   const MAX_SENTENCE = 3000;
+  const CURRENT_DIAGNOSIS_VERSION = 2;
 
   function cleanText(value, maxLength = MAX_EXPLANATION) {
     return String(value || "")
@@ -36,16 +37,31 @@
   }
 
   function normalizeAssessment(value) {
-    const allowed = new Set([
-      "correct",
-      "spoken_but_valid",
-      "needs_cleanup",
-      "likely_caption_error",
-      "incorrect",
-      "uncertain",
-    ]);
+    const legacyMap = {
+      correct: "as_is",
+      spoken_but_valid: "as_is",
+      needs_cleanup: "as_is",
+      likely_caption_error: "corrected",
+      incorrect: "corrected",
+      uncertain: "uncertain",
+    };
+    const allowed = new Set(["as_is", "corrected", "uncertain"]);
     const normalized = cleanText(value, 50).toLowerCase();
-    return allowed.has(normalized) ? normalized : "uncertain";
+    if (!normalized) return "as_is";
+    if (allowed.has(normalized)) return normalized;
+    return legacyMap[normalized] || "uncertain";
+  }
+
+  function stripBoundaryPunctuationForLearningForm(value) {
+    const text = cleanText(value, MAX_WORD);
+    const isSingleToken = text.split(/\s+/).filter(Boolean).length === 1;
+    if (!isSingleToken) return text;
+
+    const stripped = text
+      .replace(/^[`'"“”‘’([{<]+/g, "")
+      .replace(/[.!?,;:。！？；：，、`'"“”‘’)\]}>]+$/g, "")
+      .trim();
+    return stripped || text;
   }
 
   function normalizeExplanation(value, selectedText, sourceSentence) {
@@ -54,10 +70,12 @@
       selectedText || explanation.rawSelectedText || explanation.selectedText,
       MAX_WORD,
     );
-    const learningForm = cleanText(
+    const rawLearningForm = cleanText(
       explanation.learningForm || rawSelectedText,
       MAX_WORD,
     );
+    const entryType = normalizeEntryType(explanation.entryType, rawLearningForm);
+    const learningForm = stripBoundaryPunctuationForLearningForm(rawLearningForm);
     const rawSourceSentence = cleanText(
       sourceSentence ||
         explanation.rawSourceSentence ||
@@ -72,8 +90,9 @@
     return {
       selectedText: learningForm,
       rawSelectedText,
-      entryType: normalizeEntryType(explanation.entryType, learningForm),
+      entryType,
       assessment: normalizeAssessment(explanation.assessment),
+      diagnosisVersion: CURRENT_DIAGNOSIS_VERSION,
       assessmentEn: cleanText(explanation.assessmentEn, MAX_EXPLANATION),
       assessmentZh: cleanText(explanation.assessmentZh, MAX_EXPLANATION),
       pronunciation: cleanText(explanation.pronunciation, 200),
@@ -98,8 +117,6 @@
       "rawSelectedText",
       "learningForm",
       "assessment",
-      "assessmentEn",
-      "assessmentZh",
       "englishExplanation",
       "chineseExplanation",
       "rawSourceSentence",
@@ -116,11 +133,18 @@
         `DeepSeek returned an incomplete transcript diagnosis: ${missingField}.`,
       );
     }
-    if (
-      normalizeAssessment(explanation.assessment) !==
-      explanation.assessment.trim().toLowerCase()
-    ) {
+    const currentAssessments = new Set(["as_is", "corrected", "uncertain"]);
+    const assessment = cleanText(explanation.assessment, 50).toLowerCase();
+    if (!currentAssessments.has(assessment)) {
       throw new Error("DeepSeek returned an unsupported transcript assessment.");
+    }
+    if (
+      assessment !== "as_is" &&
+      (!cleanText(explanation.assessmentEn) || !cleanText(explanation.assessmentZh))
+    ) {
+      throw new Error(
+        "DeepSeek returned an incomplete transcript diagnosis: assessmentEn.",
+      );
     }
     return normalizeExplanation(explanation, selectedText, sourceSentence);
   }
@@ -215,14 +239,22 @@
     return Boolean(
       entry?.rawSelectedText &&
         entry?.rawSourceSentence &&
-        entry?.assessment &&
-        entry?.assessmentEn &&
-        entry?.assessmentZh,
+        entry?.assessment,
+    );
+  }
+
+  function hasCurrentTranscriptDiagnosis(entry) {
+    return Boolean(
+      hasTranscriptDiagnosis(entry) &&
+        Number(entry?.diagnosisVersion) >= CURRENT_DIAGNOSIS_VERSION,
     );
   }
 
   function upgradeLegacyEntry(existing, incoming) {
-    if (hasTranscriptDiagnosis(existing) || !hasTranscriptDiagnosis(incoming)) {
+    if (
+      hasCurrentTranscriptDiagnosis(existing) ||
+      !hasCurrentTranscriptDiagnosis(incoming)
+    ) {
       return { entry: existing, upgraded: false };
     }
     return {
@@ -255,6 +287,8 @@
   }
 
   function wordbookEntryToMarkdownRow(entry) {
+    const assessment = normalizeAssessment(entry.assessment);
+    const isCorrected = assessment === "corrected";
     const rawSelectedText = cleanText(
       entry.rawSelectedText || entry.selectedText,
       MAX_WORD,
@@ -263,31 +297,32 @@
       entry.rawSourceSentence || entry.sourceSentence,
       MAX_SENTENCE,
     );
-    const selectedWasCleaned = rawSelectedText !== cleanText(entry.selectedText, MAX_WORD);
-    const sourceWasCleaned = rawSourceSentence !== cleanText(entry.sourceSentence, MAX_SENTENCE);
-    const needsAssessmentNote =
-      entry.assessment && entry.assessment !== "correct";
+    const selectedWasCorrected =
+      isCorrected && rawSelectedText !== cleanText(entry.selectedText, MAX_WORD);
+    const sourceWasCorrected =
+      isCorrected &&
+      rawSourceSentence !== cleanText(entry.sourceSentence, MAX_SENTENCE);
     const exampleParts = [
       entry.sourceSentence,
       entry.sourceSentenceZh,
-      selectedWasCleaned ? `Raw selection: ${rawSelectedText}` : "",
-      sourceWasCleaned ? `Raw subtitle: ${rawSourceSentence}` : "",
+      selectedWasCorrected ? `Raw selection: ${rawSelectedText}` : "",
+      sourceWasCorrected ? `Raw subtitle: ${rawSourceSentence}` : "",
     ]
       .filter(Boolean)
       .map(escapeTableCell);
     const meaning = [
       entry.englishExplanation,
       entry.usageNote,
-      needsAssessmentNote && entry.assessmentEn
-        ? `Transcript note: ${entry.assessmentEn}`
+      isCorrected && entry.assessmentEn
+        ? `Correction note: ${entry.assessmentEn}`
         : "",
     ]
       .filter(Boolean)
       .join(" ");
     const chineseHint = [
       entry.chineseExplanation,
-      needsAssessmentNote && entry.assessmentZh
-        ? `字幕说明：${entry.assessmentZh}`
+      isCorrected && entry.assessmentZh
+        ? `纠正说明：${entry.assessmentZh}`
         : "",
     ]
       .filter(Boolean)
@@ -316,7 +351,7 @@
       "",
       "# YouTube Digest Wordbook",
       "",
-      "统一收录从 YouTube 视频中保存的单词、短语、表达和句子；学习栏优先显示经过诊断的自然表达，同时保留有差异的原始字幕。每条记录都带有隐藏的稳定 ID，便于后续去重。",
+      "统一收录从 YouTube 视频中保存的单词、短语、表达和句子；学习栏优先显示适合记忆的表达，只在确凿纠正时保留原始字幕说明。每条记录都带有隐藏的稳定 ID，便于后续去重。",
       "",
       "| Date | Word / Phrase | Pronunciation / 音标 | Meaning | 中文提示 | Natural Example / 例句与翻译 | Source |",
       "| --- | --- | --- | --- | --- | --- | --- |",
@@ -334,6 +369,7 @@
     ensureStableRecordId,
     formatTimestamp,
     hasTranscriptDiagnosis,
+    hasCurrentTranscriptDiagnosis,
     normalizeAssessment,
     normalizeExplanation,
     upgradeLegacyEntry,

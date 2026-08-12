@@ -94,12 +94,12 @@ Keys and settings are stored in Chrome's local extension storage on your device.
 3. Read the timestamped transcript, or choose **Original**, **中文**, or **双语**.
 4. Open **Overview** for an overall summary, chapters, and key quotes. Choose
    **Original**, **中文**, or **双语**; bilingual is the default.
-5. Select transcript text for a bilingual explanation and transcript diagnosis.
-   DeepSeek distinguishes natural English, valid spontaneous speech, cleanup
-   needs, likely caption errors, language errors, and uncertain text.
-6. When cleanup is well supported, review the recommended learning form beside
-   the raw subtitle, then choose **Add to Wordbook**. The Wordbook preserves both
-   versions with the video timestamp.
+5. Select transcript text for a bilingual explanation and lightweight transcript
+   check. DeepSeek keeps natural spoken English as-is, corrects only definite
+   errors, and marks uncertain text when context is insufficient.
+6. When a correction is well supported, review the recommended learning form
+   beside the raw subtitle, then choose **Add to Wordbook**. The Wordbook keeps
+   the clean learning form, concise example, and source timestamp.
 7. Export the complete unified wordbook as one Obsidian-friendly Markdown
    snapshot. Words, phrases, expressions, and sentences stay together, and
    every row carries a hidden stable record ID for future duplicate checking.
@@ -113,11 +113,13 @@ Keys and settings are stored in Chrome's local extension storage on your device.
 - Original, Simplified Chinese, and aligned bilingual transcript views.
 - Bilingual AI overall summaries, chapters, and key quotes with Original,
   Chinese, and bilingual display modes.
-- Bilingual selected-text explanations with transcript diagnosis, a recommended
-  learning form, preserved raw subtitles, translation, and automatic note polishing.
+- Bilingual selected-text explanations with a conservative transcript check,
+  recommended learning form, concise example translation, and automatic note
+  polishing.
 - A unified local wordbook with contextual explanations, source sentences,
-  raw and cleaned learning examples, video timestamps, stable SHA-256 record
-  IDs, duplicate protection, and Obsidian-friendly Markdown snapshot export.
+  clean learning examples, raw evidence for definite corrections, video
+  timestamps, stable SHA-256 record IDs, duplicate protection, and
+  Obsidian-friendly Markdown snapshot export.
 - Local notes and a local cache for recent transcript and digest results.
 - DeepSeek V4 Flash for all published AI features. Other providers require a local code adaptation and are not supported by this published version.
 
@@ -182,12 +184,12 @@ YouTube Digest makes provider requests directly from the extension:
 3. Focused features send only the content they need, such as selected text with context or small transcript batches for translation.
 4. It stores keys, settings, notes, wordbook entries, and recent cache entries locally in Chrome.
 
-Transcript diagnosis is text-based: DeepSeek does not receive or listen to the
-video audio. It can identify likely grammar, cleanup, or caption issues from the
-text and nearby context, but uncertain corrections remain explicitly marked as
-uncertain. Existing saved Wordbook entries keep their stable identity; explaining
-and saving the same video context again upgrades a legacy entry in place with
-the new diagnostic fields.
+The transcript check is text-based: DeepSeek does not receive or listen to the
+video audio. It corrects only well-supported issues from the text and nearby
+context, keeps natural spoken English as-is, and marks unsupported corrections
+as uncertain. Existing saved Wordbook entries keep their stable identity;
+explaining and saving the same video context again upgrades a legacy entry in
+place with the current learning fields.
 
 There is no YouTube Digest account system, advertising, analytics, or telemetry. Supadata and DeepSeek still receive data under their own terms and privacy policies. See [PRIVACY.md](PRIVACY.md) for details.
 

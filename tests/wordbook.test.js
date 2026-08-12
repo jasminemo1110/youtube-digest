@@ -27,7 +27,8 @@ test("bilingual explanations normalize into a stable learning record", () => {
     selectedText: "rule out",
     rawSelectedText: "rule out",
     entryType: "word",
-    assessment: "uncertain",
+    assessment: "as_is",
+    diagnosisVersion: 2,
     assessmentEn: "",
     assessmentZh: "",
     pronunciation: "/ruːl/",
@@ -45,8 +46,8 @@ test("transcript diagnosis preserves raw evidence and promotes a clean learning 
     rawSelectedText: "AI must not overwrite the real selection",
     learningForm: "What we're effectively doing",
     entryType: "expression",
-    assessment: "likely_caption_error",
-    assessmentEn: "The subtitle is probably missing the auxiliary verb are.",
+    assessment: "corrected",
+    assessmentEn: "Added the missing auxiliary verb are.",
     assessmentZh: "字幕可能漏掉了助动词 are。",
     pronunciation: "",
     englishExplanation: "A way to state what an action means in practice.",
@@ -65,7 +66,8 @@ test("transcript diagnosis preserves raw evidence and promotes a clean learning 
 
   assert.equal(explanation.selectedText, "What we're effectively doing");
   assert.equal(explanation.rawSelectedText, "What we effectively doing");
-  assert.equal(explanation.assessment, "likely_caption_error");
+  assert.equal(explanation.assessment, "corrected");
+  assert.equal(explanation.diagnosisVersion, 2);
   assert.equal(
     explanation.sourceSentence,
     "What we're effectively doing is giving the trademarks away.",
@@ -92,6 +94,61 @@ test("transcript diagnosis preserves raw evidence and promotes a clean learning 
       ),
     /unsupported transcript assessment/,
   );
+  const asIsExplanation = wordbook.validateExplanationPayload(
+    {
+      rawSelectedText: "accurate",
+      learningForm: "accurate",
+      entryType: "word",
+      assessment: "as_is",
+      assessmentEn: "",
+      assessmentZh: "",
+      pronunciation: "/ˈækjərət/",
+      englishExplanation: "It means correct or exact in this context.",
+      chineseExplanation: "这里表示准确、贴切。",
+      usageNote: "",
+      rawSourceSentence:
+        "I think all metaphors they have like some slight problems and it's not perfectly accurate.",
+      cleanSourceSentence:
+        "I think all metaphors have some slight problems, and it's not perfectly accurate.",
+      sourceSentenceZh: "我觉得所有比喻都有一点小问题，并不是完全准确。",
+    },
+    "accurate",
+    "I think all metaphors they have like some slight problems and it's not perfectly accurate.",
+  );
+  assert.equal(asIsExplanation.assessment, "as_is");
+  assert.equal(asIsExplanation.assessmentEn, "");
+  assert.equal(
+    asIsExplanation.sourceSentence,
+    "I think all metaphors have some slight problems, and it's not perfectly accurate.",
+  );
+});
+
+test("single-word learning forms trim terminal punctuation but preserve raw text", () => {
+  const entry = wordbook.createWordbookEntry({
+    selectedText: "MCP.",
+    explanation: {
+      rawSelectedText: "MCP.",
+      learningForm: "MCP.",
+      entryType: "word",
+      assessment: "as_is",
+      assessmentEn: "",
+      assessmentZh: "",
+      pronunciation: "",
+      englishExplanation: "An acronym used as the term in this context.",
+      chineseExplanation: "这里作为一个缩写术语使用。",
+      usageNote: "",
+      rawSourceSentence: "The next thing is MCP.",
+      cleanSourceSentence: "The next thing is MCP.",
+      sourceSentenceZh: "接下来是 MCP。",
+    },
+    videoId: "abc123",
+    videoTitle: "A Test Video",
+    timestampSeconds: 10,
+  });
+
+  assert.equal(entry.selectedText, "MCP");
+  assert.equal(entry.rawSelectedText, "MCP.");
+  assert.equal(wordbook.canonicalRecordIdentity(entry), "ytd-record-v1\nmcp.\nabc123\n10");
 });
 
 test("saving the same context upgrades a legacy entry without changing its identity", () => {
@@ -109,8 +166,9 @@ test("saving the same context upgrades a legacy entry without changing its ident
     rawSelectedText: "What we effectively doing",
     sourceSentence: "What we're effectively doing is this.",
     rawSourceSentence: "What we effectively doing is this.",
-    assessment: "likely_caption_error",
-    assessmentEn: "The subtitle is probably missing are.",
+    assessment: "corrected",
+    diagnosisVersion: 2,
+    assessmentEn: "Added the missing auxiliary verb are.",
     assessmentZh: "字幕可能漏掉了 are。",
     createdAt: 999,
   };
@@ -195,8 +253,8 @@ test("Markdown export keeps one table and embeds a hidden stable ID", async () =
       rawSelectedText: "cut | corner",
       learningForm: "cut corners",
       entryType: "expression",
-      assessment: "likely_caption_error",
-      assessmentEn: "The subtitle probably dropped the plural ending.",
+      assessment: "corrected",
+      assessmentEn: "Added the missing plural ending.",
       assessmentZh: "字幕可能漏掉了复数词尾。",
       pronunciation: "",
       englishExplanation: "To save effort in a way that reduces quality.",
@@ -220,8 +278,8 @@ test("Markdown export keeps one table and embeds a hidden stable ID", async () =
   assert.match(markdown, /english-vault\/wordbook/);
   assert.match(markdown, /<!-- ytd-id:ytd-v1-[a-f0-9]{32} -->/);
   assert.match(markdown, /\| cut corners \|/);
-  assert.match(markdown, /Transcript note: The subtitle probably dropped/);
-  assert.match(markdown, /字幕说明：字幕可能漏掉了复数词尾。/);
+  assert.match(markdown, /Correction note: Added the missing plural ending\./);
+  assert.match(markdown, /纠正说明：字幕可能漏掉了复数词尾。/);
   assert.match(
     markdown,
     /We should not cut corners\.<br>我们不应该偷工减料。<br>Raw selection: cut \\\| corner<br>Raw subtitle: We should not cut \\\| corner\./,
@@ -230,6 +288,39 @@ test("Markdown export keeps one table and embeds a hidden stable ID", async () =
     markdown,
     /\[Building Carefully · 1:15\]\(https:\/\/www\.youtube\.com\/watch\?v=abc123&t=75s\)/,
   );
+});
+
+test("Markdown export keeps shortened as-is examples quiet", async () => {
+  const entry = await wordbook.ensureStableRecordId(wordbook.createWordbookEntry({
+    explanation: {
+      rawSelectedText: "accurate",
+      learningForm: "accurate",
+      entryType: "word",
+      assessment: "as_is",
+      assessmentEn: "",
+      assessmentZh: "",
+      pronunciation: "/ˈækjərət/",
+      englishExplanation: "Correct or exact.",
+      chineseExplanation: "准确的，贴切的。",
+      usageNote: "",
+      rawSourceSentence:
+        "I think all metaphors they have like some slight problems and it's not perfectly accurate.",
+      cleanSourceSentence:
+        "I think all metaphors have some slight problems, and it's not perfectly accurate.",
+      sourceSentenceZh: "我觉得所有比喻都有一点小问题，并不是完全准确。",
+    },
+    videoId: "abc123",
+    videoTitle: "Building Carefully",
+    timestampSeconds: 16,
+    createdAt: new Date(2026, 7, 12).getTime(),
+  }));
+  const markdown = wordbook.buildWordbookMarkdown([entry]);
+
+  assert.match(markdown, /\| accurate \|/);
+  assert.match(markdown, /not perfectly accurate/);
+  assert.doesNotMatch(markdown, /Correction note:/);
+  assert.doesNotMatch(markdown, /Raw subtitle:/);
+  assert.doesNotMatch(markdown, /Raw selection:/);
 });
 
 test("side panel and service worker expose the complete wordbook flow", () => {
@@ -253,4 +344,5 @@ test("side panel and service worker expose the complete wordbook flow", () => {
   assert.match(prompt, /"sourceSentenceZh"/);
   assert.match(panel, /Recommended form · 推荐表达/);
   assert.match(panel, /Raw subtitle · 原始字幕/);
+  assert.match(prompt, /as_is, corrected, uncertain/);
 });
