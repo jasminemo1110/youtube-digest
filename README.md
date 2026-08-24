@@ -2,6 +2,21 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> [!IMPORTANT]
+> **Install this maintained fork:** [github.com/jasminemo1110/youtube-digest](https://github.com/jasminemo1110/youtube-digest)
+>
+> Use this link if you want the learning-focused features described below. Do not install from the upstream repository. Choose **Code → Download ZIP**, or give the same link to your coding agent.
+
+## What makes this fork different
+
+This is Jasmine's learning-focused fork of [Zara Zhang's original YouTube Digest](https://github.com/zarazhangrui/youtube-digest). It preserves the original project's simple, local-first Chrome extension while adding a connected workflow for understanding a video, checking language, and keeping durable learning records.
+
+- **Bilingual Overview:** read the overall summary, chapters, and key quotes in the original language, Simplified Chinese, or an aligned bilingual view.
+- **Context-aware Explain:** select transcript text for a bilingual explanation, concise example, and a conservative transcript check that changes only well-supported errors.
+- **Evidence-preserving Wordbook:** save words, phrases, expressions, or sentences together with their source context, original subtitle evidence, and video timestamp.
+- **Stable learning records:** use stable SHA-256 record IDs and duplicate protection so repeated explanations upgrade an existing entry instead of silently creating a new identity.
+- **Obsidian-friendly export:** export the complete unified Wordbook as one Markdown snapshot for long-term ownership and review.
+
 Turn every YouTube video into a resource for deep learning. YouTube Digest brings transcripts, bilingual translation, AI overviews, explanations, and timestamped notes into one Chrome side panel, so you can study ideas and language without losing your place.
 
 - Turn captions into a readable, searchable learning resource.
@@ -17,7 +32,7 @@ YouTube Digest is a bring-your-own-key project installed locally from GitHub. It
 
 You do not need to understand the code or use the command line. Send this message to your coding agent:
 
-> Download or clone this project into a permanent folder I choose, tell me its exact full path, and use that same folder for Chrome's Load unpacked step. If I need a suggestion during this first installation, offer `~/Documents/youtube-digest` on macOS or Linux, or `%USERPROFILE%\Documents\youtube-digest` on Windows, but do not assume either path. Walk me through installation and setup in simple terms. https://github.com/zarazhangrui/youtube-digest
+> Download or clone this project into a permanent folder I choose, tell me its exact full path, and use that same folder for Chrome's Load unpacked step. If I need a suggestion during this first installation, offer `~/Documents/youtube-digest` on macOS or Linux, or `%USERPROFILE%\Documents\youtube-digest` on Windows, but do not assume either path. Walk me through installation and setup in simple terms. https://github.com/jasminemo1110/youtube-digest
 
 Your agent should:
 
@@ -35,7 +50,7 @@ Never paste an API key into an AI chat, source file, screenshot, or public messa
 
 If you prefer to do it yourself:
 
-1. Open [github.com/zarazhangrui/youtube-digest](https://github.com/zarazhangrui/youtube-digest).
+1. Open [github.com/jasminemo1110/youtube-digest](https://github.com/jasminemo1110/youtube-digest).
 2. Choose **Code**, then **Download ZIP**.
 3. Choose a permanent folder and unzip the project there. Optional suggestions are `~/Documents/youtube-digest` on macOS or Linux, or `%USERPROFILE%\Documents\youtube-digest` on Windows. You may use a different folder.
 4. In Chrome, open `chrome://extensions`.
@@ -159,7 +174,7 @@ Translation is lazy and progressive. Cached segments are reused, and only rows y
 
 ## Remix it with your coding agent
 
-This is a personal remix project. Upstream issues and pull requests are not accepted. If something breaks or you want a new feature, download or fork your own copy and ask your coding agent to fix, remix, or personalize it for you.
+This maintained fork is itself a personal remix of the [original upstream project](https://github.com/zarazhangrui/youtube-digest). Upstream issues and pull requests are not accepted for changes specific to this fork. If something breaks or you want a new feature, download or fork this version and ask your coding agent to fix, remix, or personalize your own copy.
 
 YouTube Digest uses plain HTML, CSS, and JavaScript with no build step, so it is a friendly starting point for agent-assisted projects. Ideas to try:
 

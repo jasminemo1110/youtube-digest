@@ -2,6 +2,21 @@
 
 [English](README.md) | [简体中文](README.zh-CN.md)
 
+> [!IMPORTANT]
+> **请从这个茉白维护版安装：** [github.com/jasminemo1110/youtube-digest](https://github.com/jasminemo1110/youtube-digest)
+>
+> 如果你需要下方介绍的学习功能，请使用这个链接，而不是上游原仓库。你可以点击 **Code → Download ZIP**，也可以把同一个链接直接发给编程 Agent。
+
+## 茉白版本的特色
+
+这是 Jasmine（茉白）基于 [Zara Zhang 原版 YouTube Digest](https://github.com/zarazhangrui/youtube-digest)持续维护的学习版 Fork。它保留了原项目简单、本地优先的 Chrome 扩展形态，并把理解视频、检查语言和长期积累学习记录连接成一套完整流程。
+
+- **双语 Overview：** 整体摘要、章节和重点引用均可切换原文、简体中文或中英双语对照。
+- **结合语境的 Explain：** 选中字幕即可获得双语解释、简短例句和保守的字幕检查；只有证据充分的错误才会被纠正。
+- **保留证据的 Wordbook：** 单词、短语、表达和句子都可以连同语境、原始字幕证据和视频时间戳一起保存。
+- **稳定的学习记录：** 使用稳定的 SHA-256 Record ID 和重复检查；再次解释同一内容时升级原有记录，不会悄悄重建身份。
+- **适合 Obsidian 的导出：** 将完整统一 Wordbook 导出为一份 Markdown 快照，便于长期保存和复习。
+
 把每个 YouTube 视频变成一份可以深入学习的资料。YouTube Digest 把字幕、双语翻译、AI 概览、内容讲解和时间戳笔记放进同一个 Chrome 侧边栏，让你可以持续学习视频中的知识和语言，同时不丢失原视频上下文。
 
 - 把零碎字幕变成清晰、可搜索的学习资料。
@@ -17,7 +32,7 @@ YouTube Digest 是一个需要自行提供 API Key 的开源项目，通过 GitH
 
 你不需要看懂代码，也不需要会使用命令行。把下面这段话发送给你的编程 Agent：
 
-> 请把这个项目下载或克隆到我选择的长期保留文件夹，告诉我准确的完整路径，并让 Chrome“加载已解压的扩展程序”使用同一个文件夹。如果我在第一次安装时需要位置建议，可以推荐 macOS 或 Linux 上的 `~/Documents/youtube-digest`，或 Windows 上的 `%USERPROFILE%\Documents\youtube-digest`，但不要假设我一定使用这些路径。请用简单易懂的语言一步一步指导我完成安装和配置。https://github.com/zarazhangrui/youtube-digest
+> 请把这个项目下载或克隆到我选择的长期保留文件夹，告诉我准确的完整路径，并让 Chrome“加载已解压的扩展程序”使用同一个文件夹。如果我在第一次安装时需要位置建议，可以推荐 macOS 或 Linux 上的 `~/Documents/youtube-digest`，或 Windows 上的 `%USERPROFILE%\Documents\youtube-digest`，但不要假设我一定使用这些路径。请用简单易懂的语言一步一步指导我完成安装和配置。https://github.com/jasminemo1110/youtube-digest
 
 你的 Agent 应该帮你：
 
@@ -35,7 +50,7 @@ YouTube Digest 是一个需要自行提供 API Key 的开源项目，通过 GitH
 
 如果你想自己操作：
 
-1. 打开 [github.com/zarazhangrui/youtube-digest](https://github.com/zarazhangrui/youtube-digest)。
+1. 打开 [github.com/jasminemo1110/youtube-digest](https://github.com/jasminemo1110/youtube-digest)。
 2. 点击 **Code**，再选择 **Download ZIP**。
 3. 选择一个长期保留的文件夹，并把项目解压到这里。可选建议是 macOS 或 Linux 上的 `~/Documents/youtube-digest`，或 Windows 上的 `%USERPROFILE%\Documents\youtube-digest`。你也可以使用其他文件夹。
 4. 在 Chrome 地址栏打开 `chrome://extensions`。
@@ -146,7 +161,7 @@ DeepSeek 说明这些价格可能很快上调，因此使用此估算前必须�
 
 ## 用编程 Agent 改造成自己的版本
 
-这是一个个人 Remix 项目，不接受上游 Issue 或 Pull Request。如果功能出错，或者你想增加新功能，请下载或 Fork 自己的副本，再让你的编程 Agent 帮你修复、改造和个性化。
+这个维护版 Fork 本身是基于[上游原项目](https://github.com/zarazhangrui/youtube-digest)形成的个人 Remix。这个 Fork 的特有改动不接受上游 Issue 或 Pull Request。如果功能出错，或者你想增加新功能，请下载或 Fork 这个版本，再让你的编程 Agent 帮你修复、改造和个性化自己的副本。
 
 YouTube Digest 使用原生 HTML、CSS 和 JavaScript，没有构建步骤，很适合用编程 Agent 做个人项目。你可以尝试：
 
