@@ -1,159 +1,196 @@
 # YouTube Digest Roadmap
 
-This roadmap records the next product stages for the Mobai Learning Fork. It is intentionally separate from `AGENTS.md`: the latter documents durable engineering constraints, while this file may evolve as priorities change.
+This roadmap records evolving product stages for the Mobai Learning Fork. It is
+intentionally separate from `AGENTS.md`: that file contains durable engineering
+constraints, while this document tracks completed stages, release work, and
+candidate directions.
 
-The cross-product translation mechanism derived from upstream `v1.2.0` is documented separately in [REUSABLE_TRANSLATION_ARCHITECTURE.md](REUSABLE_TRANSLATION_ARCHITECTURE.md). It distinguishes the verified YouTube implementation from the proposed reusable core and future Xdigest, web-page, and Japanese Q&A adapters.
+The cross-product translation mechanism derived from upstream `v1.2.0` is
+documented separately in
+[REUSABLE_TRANSLATION_ARCHITECTURE.md](REUSABLE_TRANSLATION_ARCHITECTURE.md).
+It distinguishes the verified YouTube implementation from the proposed reusable
+core and future X Digest, web-page, and Japanese Q&A adapters.
 
-## Current baseline
+## Status snapshot — 2026-08-25
 
-The personalized learning workflow is now available on `main`:
+The current release candidate is on
+`codex/integrate-upstream-v1.2.0`. It has been pushed to `origin`, but has not
+yet been merged into `main` or published as a GitHub Release.
 
-- bilingual Overview and aligned subtitle reading;
-- conservative correction of clear subtitle errors;
-- context-aware Explain for words, phrases, expressions, and sentences;
-- pronunciation and naturalness guidance where applicable;
-- a unified local Wordbook with stable IDs, deduplication, source timestamps, and Markdown export;
-- release checks and extension packaging.
+The candidate integrates upstream `v1.2.0` while preserving the fork's learning
+workflow:
 
-The extension is already useful for normal video-based language learning. The next stage focuses on protecting accumulated learning data and making the fork easier to release and maintain, rather than adding another large AI feature.
+- transcript search and one Original, Chinese, or bilingual display control;
+- progressive, cached translation for visible Transcript rows and Notes;
+- stored aligned bilingual fields for Overview, without a second translation
+  request;
+- conservative subtitle diagnosis, explicit naturalness status, and a suggested
+  learning form;
+- timestamped Notes and a unified Wordbook with stable IDs, duplicate handling,
+  source evidence, and Obsidian-friendly Markdown export;
+- lossless learning-data backup, safe Merge import, capacity warnings, release
+  checks, and extension packaging.
 
-## P1.5 — Data safety, long-term accumulation, and release readiness
+The candidate passes 75 automated tests, `npm run check`, and `npm run package`.
+The upstream integration was manually exercised in Chrome before the latest
+data-safety UI was added; the final backup, import, and warning surfaces still
+need one real-Chrome recovery pass before release.
 
-### Goal
+## Completed in the current candidate
 
-Make Notes and Wordbook records safely portable, recoverable, understandable at capacity limits, and ready for a formal Mobai Learning Fork release.
+### 1. Upstream `v1.2.0` integration
 
-### 1. Complete JSON backup
+- Added transcript search and global language display.
+- Reused progressive small-batch translation for Transcript and Notes.
+- Kept Overview's existing bilingual schema instead of translating its rendered
+  interface a second time.
+- Preserved stable subtitle, timestamp, Note, and Wordbook identities.
+- Combined upstream selection behavior with the fork's Explain, Note, and
+  Wordbook learning flow.
 
-Add a machine-readable backup that can later restore the extension state.
+### 2. Learning-data safety foundation
 
-Include:
+- Notes warn at 90 records and stop accepting new records at 100.
+- Wordbook warns at 450 records and stops accepting new records at 500.
+- Chrome local extension storage warns at 90% of its reported quota.
+- Hard limits pause new saves; they never silently evict the oldest learning
+  records.
+- A versioned JSON backup stores Notes and Wordbook with export time and stable
+  source identity while excluding API keys, settings, caches, and browser data.
+- Import accepts the JSON backup and earlier YouTube Digest Wordbook Markdown
+  exports.
+- Import defaults to Merge, asks for confirmation, keeps existing records on
+  duplicate identity, validates and normalizes input, and stops without writing
+  if the merged collection would exceed a hard limit.
+- Markdown remains the readable Obsidian archive; JSON is the canonical lossless
+  recovery format.
 
-- Wordbook records;
-- Notes;
-- stable record IDs;
-- video IDs, source URLs, timestamps, segment IDs, and source context;
-- non-sensitive user-interface preferences needed to reproduce the learning experience;
-- schema version, export time, and extension version.
+### 3. Durable implementation notes
 
-Exclude:
+- The reusable translation architecture is recorded independently from product
+  UI code.
+- `AGENTS.md` now records the data-loss boundaries and safe unpacked-extension
+  upgrade procedure.
+- The README explicitly warns users to Reload an installed extension instead of
+  uninstalling it, because uninstalling clears `chrome.storage.local`.
 
-- Supadata and AI provider API keys;
-- login or browser-session information;
-- reproducible translation, digest, or AI response caches;
-- unrelated Chrome profile data.
+## P1.5 — Remaining release readiness
 
-The JSON backup is the canonical format for recovery. Markdown remains a human-readable export, not a lossless restore format.
+### 1. Real-Chrome recovery verification
 
-### 2. Safe JSON restore
+Complete one end-to-end recovery rehearsal before merging to `main`:
 
-Provide a restore flow designed to avoid accidental data loss.
+1. Populate a disposable Chrome profile with Notes and Wordbook records.
+2. Export the JSON backup and Wordbook Markdown.
+3. Import the JSON backup into a clean disposable profile.
+4. Confirm record counts, stable IDs, videos, timestamps, diagnosis fields, and
+   source context.
+5. Import the same file again and confirm that Merge adds no duplicates.
+6. Import a prior Markdown export and confirm its readable learning fields are
+   recovered.
+7. Exercise the 90/100 Notes, 450/500 Wordbook, and 90% storage warning states
+   with test data.
 
-- Default to **Merge**, not Replace.
-- Preview the file before import: schema version, Notes count, Wordbook count, new records, duplicates, and invalid records.
-- Deduplicate Wordbook entries by their stable IDs and preserve existing source identities.
-- Deduplicate Notes using video identity, timestamp or segment identity, and note text as appropriate.
-- Create an automatic safety snapshot before applying an import.
-- Validate schema, types, record sizes, collection sizes, and required identity fields before writing anything.
-- Reject an invalid file atomically: a failed import must not partially change current data.
-- Ignore API-key-like fields even if a third-party file includes them.
-- Keep **Replace** as an advanced action with an explicit confirmation and a clear description of what will be removed.
-- Introduce explicit migration functions when the backup schema changes in future versions.
+Do not use the user's real learning collection for destructive limit tests.
 
-Acceptance test:
+### 2. Restore preview and migration boundary
 
-1. Export a backup from a populated profile.
-2. Import it into a clean test profile.
-3. Confirm that record counts, stable IDs, source videos, timestamps, and Wordbook context are restored.
-4. Import the same file again and confirm that Merge does not create duplicates.
+The current confirmation shows the file's total Notes and Wordbook counts. A
+future refinement should preview:
 
-### 3. Complete Markdown exports
+- records that will be added;
+- duplicate records that will be kept unchanged;
+- invalid records and the reason each one is rejected;
+- the projected post-import collection counts.
 
-Keep Markdown focused on reading and archival use.
+Before the backup schema changes, add explicit version-to-version migration
+functions and fixtures. An automatic pre-import safety snapshot is also worth
+adding after browser download behavior has been verified. A destructive
+**Replace** mode is deliberately not planned unless a concrete recovery use case
+requires it; Merge remains the product default and safety boundary.
+
+### 3. Complete human-readable exports
 
 - Retain the existing Wordbook Markdown export.
 - Add a Notes Markdown export.
-- Add a Complete Snapshot containing Wordbook and Notes.
-- Keep the current-video transcript export separate so a complete learning-data snapshot does not become unexpectedly large.
-- Preserve source video links and timestamp links in all relevant records.
+- Add a Complete Snapshot containing Notes and Wordbook.
+- Keep the current-video transcript export separate so a learning-data snapshot
+  does not unexpectedly include large transcript caches.
+- Preserve source video and timestamp links in every relevant record.
 
-### 4. Capacity warnings
+### 4. Formal fork release
 
-Make current storage limits visible before silent eviction can surprise the user.
+Prepare a recognizable first release of the integrated fork:
 
-- Warn when Notes reach 90 of the current 100-record limit.
-- Warn when Wordbook reaches 450 of the current 500-record limit.
-- Warn when extension local storage reaches about 90% of the available quota.
-- If multiple thresholds are reached, show the most urgent capacity warning rather than stacking repetitive notices.
-- If a new record actually causes an old record to be evicted, state that explicitly and recommend exporting or backing up first.
-- Warnings should not automatically delete, export, or modify data.
-
-The existing limits may be revisited later, but P1.5 first makes their behavior safe and understandable.
-
-### 5. Formal fork release
-
-Prepare a recognizable release of the personalized fork, tentatively:
-
-`v1.2.0 — Mobai Learning Fork`
-
-Release work includes:
-
-- align the version in the manifest and package metadata;
+- decide the final version and release name rather than reusing the upstream tag
+  ambiguously;
+- align the manifest and package metadata;
 - add a concise `CHANGELOG.md`;
+- merge the verified candidate into `main` without rewriting public history;
 - create a Git tag and GitHub Release;
-- attach the verified extension ZIP and publish its SHA-256 checksum;
-- document release installation and upgrade steps in the README;
-- keep the upstream attribution and explain which learning features belong to this fork;
-- run `npm test`, `npm run check`, and `npm run package` before release;
+- attach the verified extension ZIP and SHA-256 checksum;
+- document installation and safe Reload-based upgrades;
+- retain upstream attribution and identify the Mobai learning additions;
+- run `npm test`, `npm run check`, and `npm run package` from the final commit;
 - verify the packaged extension on a real YouTube watch page.
 
-Creating the release and pushing tags are explicit publishing steps and should only happen after final confirmation.
+Tagging, creating a GitHub Release, attaching assets, and merging to `main` are
+explicit publishing steps and require final confirmation.
 
-### 6. Open-source contribution basics
-
-Make it easier for users to report useful feedback without exposing private data.
+### 5. Open-source contribution basics
 
 - Add Bug Report and Feature Request issue templates.
-- Add a short `CONTRIBUTING.md` covering setup, verification commands, and scope.
-- Remind contributors not to include API keys, private transcripts, or personal learning records in issues.
-- Clarify that issues and pull requests in this repository target the Mobai fork; upstream changes should be discussed with the upstream project where appropriate.
+- Add a concise `CONTRIBUTING.md` covering setup, verification, and scope.
+- Remind contributors not to include API keys, private transcripts, or personal
+  learning records in issues.
+- Clarify that issues and pull requests in this repository target the Mobai
+  fork; upstream changes should be discussed with the upstream project when
+  appropriate.
 
-## P1.5 implementation order
+## P1.5 recommended order
 
-1. Define the versioned backup schema and migration boundary.
-2. Implement and test Complete JSON backup.
-3. Implement previewed, atomic Merge restore and the safety snapshot.
+1. Run the disposable-profile backup and Merge recovery rehearsal.
+2. Fix any recovery defects and add fixtures for the exact failures found.
+3. Add the richer import preview and pre-import safety snapshot if the rehearsal
+   shows they are needed for a safe release.
 4. Add Notes Markdown and Complete Snapshot exports.
-5. Add capacity and eviction warnings.
-6. Run automated tests and real-Chrome recovery checks.
-7. Prepare version metadata, changelog, release ZIP, and checksum.
-8. Create the formal GitHub Release after confirmation.
-9. Add issue templates and contribution guidance.
+5. Verify the packaged extension and capacity-warning UI in real Chrome.
+6. Decide release versioning and write the changelog.
+7. Merge to `main`, package from the final commit, and create the release after
+   confirmation.
+8. Add contribution templates and guidance.
 
-Each independently verified step should be committed separately. Any uncertain data migration or large storage redesign should be developed on a `codex/` branch before entering `main`.
+Each independent verified step should be committed separately. Any uncertain
+migration, storage redesign, or destructive import behavior belongs on a
+`codex/` branch before entering `main`.
 
 ## P1.5 non-goals
 
-The following are deliberately deferred so this stage remains focused:
+The following remain deferred so release readiness stays focused:
 
-- search, tags, filters, or mastery states;
-- spaced repetition, Anki, or Obsidian synchronization;
-- additional AI providers or prompt redesign;
-- local Whisper or other no-caption speech recognition;
+- search, tags, filters, mastery states, or spaced repetition;
+- automatic Obsidian synchronization;
 - cloud or multi-device synchronization;
+- local Whisper or other no-caption speech recognition;
 - Chrome Web Store publication;
 - broad visual redesign;
 - automatic upstream synchronization.
 
 ## P2 candidates
 
-After P1.5 is complete and real usage confirms that backup and restore are reliable, the next product discussion can consider:
+After backup and restore are verified in real Chrome and the integrated fork is
+released, the next product discussion can consider:
 
 1. Wordbook search, filters, tags, and learning status.
 2. Review workflows such as spaced repetition or Anki-compatible export.
 3. Obsidian-friendly incremental export or local-first synchronization.
-4. Additional AI providers behind the existing provider boundary.
-5. Better support for videos without usable native captions.
-6. Selective upstream synchronization while preserving Mobai-specific learning behavior.
+4. Extracting the reusable translation core for X Digest, general web pages,
+   and the AI Japanese Q&A assistant.
+5. Additional target languages and AI providers behind the existing provider
+   boundary.
+6. Better support for videos without usable native captions.
+7. Selective upstream synchronization while preserving Mobai-specific learning
+   behavior.
 
-These are candidates, not commitments. Their order should be decided from actual usage after P1.5.
+These are candidates, not commitments. Their order should be decided from
+actual usage after P1.5.
