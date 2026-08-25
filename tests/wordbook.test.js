@@ -342,7 +342,10 @@ test("side panel and service worker expose the complete wordbook flow", () => {
   assert.match(prompt, /"rawSourceSentence"/);
   assert.match(prompt, /"cleanSourceSentence"/);
   assert.match(prompt, /"sourceSentenceZh"/);
-  assert.match(panel, /Recommended form · 推荐表达/);
+  assert.match(panel, /Suggested learning form · 建议学习表达/);
+  assert.match(panel, /as_is: \{ en: "Natural", zh: "自然可学" \}/);
+  assert.match(panel, /const assessmentLabel = getAssessmentLabel\(assessment\)/);
+  assert.doesNotMatch(panel, /const showAssessment = assessment !== "as_is"/);
   assert.match(panel, /Raw subtitle · 原始字幕/);
   assert.match(prompt, /as_is, corrected, uncertain/);
 });

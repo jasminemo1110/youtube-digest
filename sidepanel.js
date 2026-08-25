@@ -2030,11 +2030,6 @@ async function showExplanation(selectionDetails) {
       const explanation = result.explanation;
       const assessment = normalizeAssessmentForDisplay(explanation.assessment);
       const assessmentLabel = getAssessmentLabel(assessment);
-      const showAssessment = assessment !== "as_is";
-      const learningFormDiffers = textDiffers(
-        explanation.rawSelectedText,
-        explanation.selectedText,
-      );
       const sourceDiffers = textDiffers(
         explanation.rawSourceSentence,
         explanation.sourceSentence,
@@ -2045,15 +2040,15 @@ async function showExplanation(selectionDetails) {
           <span class="explain-type">${escapeHtml(explanation.entryType)}</span>
           ${explanation.pronunciation ? `<span class="explain-pronunciation">${escapeHtml(explanation.pronunciation)}</span>` : ""}
         </div>
-        ${showAssessment ? `<div class="explain-assessment explain-assessment-${escapeHtml(assessment)}">
+        <div class="explain-assessment explain-assessment-${escapeHtml(assessment)}">
           <div class="explain-assessment-header">
             <span class="explain-assessment-badge">${escapeHtml(assessmentLabel.en)}</span>
             <span class="explain-assessment-badge-zh">${escapeHtml(assessmentLabel.zh)}</span>
           </div>
           ${explanation.assessmentEn ? `<div class="explain-assessment-en">${escapeHtml(explanation.assessmentEn)}</div>` : ""}
           ${explanation.assessmentZh ? `<div class="explain-assessment-zh">${escapeHtml(explanation.assessmentZh)}</div>` : ""}
-          ${assessment === "corrected" && learningFormDiffers ? `<div class="explain-learning-form"><div class="explain-label">Recommended form · 推荐表达</div><div>${escapeHtml(explanation.selectedText)}</div></div>` : ""}
-        </div>` : ""}
+          <div class="explain-learning-form"><div class="explain-label">Suggested learning form · 建议学习表达</div><div>${escapeHtml(explanation.selectedText)}</div></div>
+        </div>
         <div class="explain-block">
           <div class="explain-label">Simple English</div>
           <div class="explain-text">${escapeHtml(explanation.englishExplanation)}</div>
@@ -2116,8 +2111,8 @@ function normalizeAssessmentForDisplay(assessment) {
 function getAssessmentLabel(assessment) {
   const normalized = normalizeAssessmentForDisplay(assessment);
   const labels = {
-    as_is: { en: "Kept as-is", zh: "原样可学" },
-    corrected: { en: "Corrected", zh: "已纠正" },
+    as_is: { en: "Natural", zh: "自然可学" },
+    corrected: { en: "Corrected", zh: "建议纠正" },
     uncertain: { en: "Needs caution", zh: "需要谨慎" },
   };
   return labels[normalized] || labels.uncertain;
@@ -2501,16 +2496,13 @@ function renderWordbookEntries(entries, filteredVideoId) {
   intro.style.display = "none";
   entries.forEach((entry) => {
     const assessment = normalizeAssessmentForDisplay(entry.assessment);
-    const showAssessment = assessment !== "as_is";
     const rawSelectedText = entry.rawSelectedText || entry.selectedText;
     const rawSourceSentence = entry.rawSourceSentence || entry.sourceSentence;
     const selectedWasCorrected =
       assessment === "corrected" && textDiffers(rawSelectedText, entry.selectedText);
     const sourceWasCorrected =
       assessment === "corrected" && textDiffers(rawSourceSentence, entry.sourceSentence);
-    const assessmentLabel = showAssessment
-      ? getAssessmentLabel(assessment)
-      : null;
+    const assessmentLabel = getAssessmentLabel(assessment);
     const item = document.createElement("article");
     item.className = "wordbook-item";
     item.innerHTML = `
@@ -2519,7 +2511,7 @@ function renderWordbookEntries(entries, filteredVideoId) {
           <span class="wordbook-term">${escapeHtml(entry.selectedText)}</span>
           ${entry.pronunciation ? `<span class="wordbook-pronunciation">${escapeHtml(entry.pronunciation)}</span>` : ""}
           <span class="wordbook-type">${escapeHtml(entry.entryType || "phrase")}</span>
-          ${assessmentLabel ? `<span class="wordbook-assessment">${escapeHtml(assessmentLabel.en)} · ${escapeHtml(assessmentLabel.zh)}</span>` : ""}
+          <span class="wordbook-assessment">${escapeHtml(assessmentLabel.en)} · ${escapeHtml(assessmentLabel.zh)}</span>
         </div>
         <button class="note-delete wordbook-delete" data-id="${escapeHtml(entry.id)}" type="button" aria-label="Delete word" title="Delete word">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -2535,7 +2527,7 @@ function renderWordbookEntries(entries, filteredVideoId) {
       <div class="wordbook-explanation-en">${escapeHtml(entry.englishExplanation)}</div>
       <div class="wordbook-explanation-zh">${escapeHtml(entry.chineseExplanation)}</div>
       ${entry.usageNote ? `<div class="wordbook-usage"><strong>Usage:</strong> ${escapeHtml(entry.usageNote)}</div>` : ""}
-      ${showAssessment && entry.assessmentEn ? `<div class="wordbook-diagnosis"><strong>Transcript:</strong> ${escapeHtml(entry.assessmentEn)}${entry.assessmentZh ? `<span>${escapeHtml(entry.assessmentZh)}</span>` : ""}</div>` : ""}
+      ${entry.assessmentEn ? `<div class="wordbook-diagnosis"><strong>Transcript:</strong> ${escapeHtml(entry.assessmentEn)}${entry.assessmentZh ? `<span>${escapeHtml(entry.assessmentZh)}</span>` : ""}</div>` : ""}
       <div class="wordbook-example">
         <div>${escapeHtml(entry.sourceSentence)}</div>
         ${entry.sourceSentenceZh ? `<div class="wordbook-example-zh">${escapeHtml(entry.sourceSentenceZh)}</div>` : ""}
