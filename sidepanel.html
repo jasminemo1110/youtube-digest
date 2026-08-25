@@ -72,6 +72,27 @@
 
     <!-- MAIN CONTENT -->
     <div class="content" id="contentArea">
+      <aside
+        class="data-safety-notice"
+        id="dataSafetyNotice"
+        role="alert"
+        aria-live="polite"
+        hidden
+      >
+        <div>
+          <div class="data-safety-title">Protect your learning data</div>
+          <div class="data-safety-message" id="dataSafetyMessage"></div>
+        </div>
+        <div class="data-safety-actions">
+          <button class="enhance-btn" id="backupLearningDataBtn" type="button">
+            Back Up Now
+          </button>
+          <button class="enhance-btn" id="safetyExportWordbookBtn" type="button">
+            Export Wordbook
+          </button>
+        </div>
+      </aside>
+
       <!-- WELCOME STATE -->
       <div id="welcomeState" class="welcome-container">
         <div class="welcome-icon" aria-hidden="true"></div>
@@ -267,10 +288,25 @@
           <div class="section">
             <div class="section-header wordbook-header">
               <div class="section-title">My Wordbook</div>
-              <button class="enhance-btn" id="exportWordbookBtn" type="button">
-                Export Markdown
-              </button>
+              <div class="wordbook-data-actions">
+                <button class="enhance-btn" id="exportWordbookBtn" type="button">
+                  Export Markdown
+                </button>
+                <button class="enhance-btn" id="backupWordbookDataBtn" type="button">
+                  Backup Data
+                </button>
+                <button class="enhance-btn" id="importLearningDataBtn" type="button">
+                  Import
+                </button>
+                <input
+                  id="importLearningDataInput"
+                  type="file"
+                  accept=".md,.json,text/markdown,application/json"
+                  hidden
+                />
+              </div>
             </div>
+            <p class="wordbook-import-status" id="wordbookImportStatus" role="status" aria-live="polite"></p>
             <div class="notes-filter wordbook-filter" role="group" aria-label="Wordbook filter">
               <button
                 class="enhance-btn active"

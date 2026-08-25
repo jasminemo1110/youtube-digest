@@ -323,6 +323,101 @@ test("Markdown export keeps shortened as-is examples quiet", async () => {
   assert.doesNotMatch(markdown, /Raw selection:/);
 });
 
+test("learning-data warnings cover collection counts and Chrome quota", () => {
+  assert.equal(
+    wordbook.storageWarning({
+      usedBytes: 8_900_000,
+      quotaBytes: 10_000_000,
+      noteCount: 89,
+      wordbookCount: 449,
+    }),
+    "",
+  );
+  assert.match(
+    wordbook.storageWarning({ wordbookCount: 450 }),
+    /Wordbook has 450 of 500 entries/,
+  );
+  assert.match(
+    wordbook.storageWarning({ noteCount: 90 }),
+    /Notes has 90 of 100 entries/,
+  );
+  assert.match(
+    wordbook.storageWarning({
+      usedBytes: 9_100_000,
+      quotaBytes: 10_000_000,
+      wordbookCount: 460,
+    }),
+    /Chrome storage is 91% full; Wordbook has 460 of 500 entries/,
+  );
+  assert.match(
+    wordbook.storageWarning({ wordbookCount: 500 }),
+    /New records are paused/,
+  );
+});
+
+test("Wordbook Markdown exports can be imported without losing learning identity", async () => {
+  const entry = await wordbook.ensureStableRecordId(wordbook.createWordbookEntry({
+    selectedText: "cut corner",
+    explanation: {
+      rawSelectedText: "cut corner",
+      learningForm: "cut corners",
+      entryType: "expression",
+      assessment: "corrected",
+      assessmentEn: "The idiom normally uses the plural noun.",
+      assessmentZh: "这个习语通常使用复数名词。",
+      pronunciation: "/kʌt ˈkɔːrnərz/",
+      englishExplanation: "To do something too cheaply or quickly.",
+      chineseExplanation: "偷工减料。",
+      usageNote: "Common in work contexts.",
+      rawSourceSentence: "We should not cut corner.",
+      cleanSourceSentence: "We should not cut corners.",
+      sourceSentenceZh: "我们不应该偷工减料。",
+    },
+    videoId: "abc123",
+    videoTitle: "Building Carefully",
+    timestampSeconds: 75,
+    createdAt: new Date(2026, 7, 12).getTime(),
+  }));
+  const parsed = wordbook.parseLearningDataImport(
+    wordbook.buildWordbookMarkdown([entry]),
+    "wordbook.md",
+  );
+
+  assert.equal(parsed.wordbook.length, 1);
+  assert.equal(parsed.wordbook[0].selectedText, "cut corners");
+  assert.equal(parsed.wordbook[0].rawSelectedText, "cut corner");
+  assert.equal(parsed.wordbook[0].videoId, "abc123");
+  assert.equal(parsed.wordbook[0].timestampSeconds, 75);
+  assert.equal(parsed.wordbook[0].assessment, "corrected");
+});
+
+test("JSON learning-data backups round-trip Notes and Wordbook", () => {
+  const notes = [{ id: "note-1", text: "Keep this note." }];
+  const entries = [{
+    selectedText: "reliable",
+    rawSelectedText: "reliable",
+    entryType: "word",
+    assessment: "as_is",
+    englishExplanation: "Able to be trusted.",
+    chineseExplanation: "可靠的。",
+    sourceSentence: "The result is reliable.",
+    rawSourceSentence: "The result is reliable.",
+    sourceSentenceZh: "这个结果是可靠的。",
+    videoId: "video1",
+    timestampSeconds: 12,
+  }];
+  const backup = wordbook.buildLearningDataBackup(
+    notes,
+    entries,
+    new Date("2026-08-25T00:00:00.000Z"),
+  );
+  const parsed = wordbook.parseLearningDataImport(backup, "backup.json");
+
+  assert.equal(parsed.notes[0].text, "Keep this note.");
+  assert.equal(parsed.wordbook[0].selectedText, "reliable");
+  assert.equal(parsed.wordbook[0].videoId, "video1");
+});
+
 test("side panel and service worker expose the complete wordbook flow", () => {
   const html = read("sidepanel.html");
   const panel = read("sidepanel.js");
@@ -331,9 +426,18 @@ test("side panel and service worker expose the complete wordbook flow", () => {
 
   assert.match(html, /data-tab="wordbook"/);
   assert.match(html, /id="exportWordbookBtn"/);
+  assert.match(html, /id="importLearningDataInput"/);
+  assert.match(html, /id="dataSafetyNotice"[^>]*role="alert"/);
   assert.match(panel, /sourceSentence: segment\?\.text/);
   assert.match(panel, /action: "saveWordbookEntry"/);
+  assert.match(background, /NOTE_ENTRY_LIMIT = 100/);
   assert.match(background, /WORDBOOK_ENTRY_LIMIT = 500/);
+  assert.equal(wordbook.NOTE_ENTRY_LIMIT, 100);
+  assert.equal(wordbook.WORDBOOK_ENTRY_LIMIT, 500);
+  assert.match(background, /getBytesInUse\(null\)/);
+  assert.match(background, /handleImportLearningData/);
+  assert.doesNotMatch(background, /entries\.splice\(WORDBOOK_ENTRY_LIMIT\)/);
+  assert.doesNotMatch(background, /notes\.splice\(100\)/);
   assert.match(background, /responseFormat: \{ type: "json_object" \}/);
   assert.match(prompt, /"englishExplanation"/);
   assert.match(prompt, /"chineseExplanation"/);

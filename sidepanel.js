@@ -258,6 +258,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   setTranscriptModeButtons("original");
   setupEventListeners();
   await evictOldCacheEntries(20);
+  await refreshLearningDataSafetyNotice();
 
   const configStatus = await chrome.runtime.sendMessage({
     action: "checkConfig",
@@ -292,10 +293,12 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .getElementById("notesFilterAll")
       ?.classList.contains("active");
     loadNotes(filterAll ? null : currentVideoId);
+    refreshLearningDataSafetyNotice();
     sendResponse({ success: true });
   }
   if (message.action === "wordbookEntrySaved") {
     loadWordbookEntries(showAllWordbookEntries ? null : currentVideoId);
+    refreshLearningDataSafetyNotice();
     sendResponse({ success: true });
   }
   return false;
@@ -479,6 +482,23 @@ function setupEventListeners() {
   document
     .getElementById("exportWordbookBtn")
     ?.addEventListener("click", exportWordbookMarkdown);
+  document
+    .getElementById("safetyExportWordbookBtn")
+    ?.addEventListener("click", exportWordbookMarkdown);
+  document
+    .getElementById("backupLearningDataBtn")
+    ?.addEventListener("click", backupLearningDataJson);
+  document
+    .getElementById("backupWordbookDataBtn")
+    ?.addEventListener("click", backupLearningDataJson);
+  document
+    .getElementById("importLearningDataBtn")
+    ?.addEventListener("click", () =>
+      document.getElementById("importLearningDataInput")?.click(),
+    );
+  document
+    .getElementById("importLearningDataInput")
+    ?.addEventListener("change", importLearningDataFile);
 }
 
 function setNotesFilter(showAll) {
@@ -2557,6 +2577,131 @@ async function deleteWordbookEntry(entryId) {
     });
   } catch (error) {
     console.error("[YouTube Digest Panel] Delete wordbook entry error:", error);
+  }
+}
+
+async function refreshLearningDataSafetyNotice() {
+  const notice = document.getElementById("dataSafetyNotice");
+  const message = document.getElementById("dataSafetyMessage");
+  if (!notice || !message) return;
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "getLearningDataStatus",
+    });
+    if (!result?.success) throw new Error(result?.error || "Status unavailable");
+    message.textContent = result.warning || "";
+    notice.hidden = !result.warning;
+  } catch (error) {
+    notice.hidden = true;
+    debugLog("[YouTube Digest] Learning-data status unavailable:", error);
+  }
+}
+
+function setWordbookImportStatus(message, isError = false) {
+  const status = document.getElementById("wordbookImportStatus");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("error", Boolean(isError));
+}
+
+async function backupLearningDataJson(event) {
+  const button = event?.currentTarget;
+  const originalText = button?.textContent || "Backup Data";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Preparing...";
+  }
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "getLearningDataBackup",
+    });
+    if (!result?.success) throw new Error(result?.error || "Backup unavailable");
+    const json = YTD_WORDBOOK.buildLearningDataBackup(
+      result.notes,
+      result.wordbook,
+    );
+    const date = new Date().toISOString().slice(0, 10);
+    downloadTextFile(json, `youtube-digest-learning-data-${date}.json`);
+    setWordbookImportStatus(
+      `Backed up ${result.notes.length} Notes and ${result.wordbook.length} Wordbook entries.`,
+    );
+    if (button) button.textContent = "Backed Up";
+  } catch (error) {
+    setWordbookImportStatus(`Backup failed: ${error.message}`, true);
+    if (button) button.textContent = "Backup Failed";
+  } finally {
+    setTimeout(() => {
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    }, 1800);
+  }
+}
+
+async function importLearningDataFile(event) {
+  const input = event.currentTarget;
+  const file = input.files?.[0];
+  input.value = "";
+  if (!file) return;
+  if (file.size > 10 * 1024 * 1024) {
+    setWordbookImportStatus(
+      "Import stopped: the selected file is larger than 10 MB.",
+      true,
+    );
+    return;
+  }
+
+  const button = document.getElementById("importLearningDataBtn");
+  const originalText = button?.textContent || "Import";
+  if (button) {
+    button.disabled = true;
+    button.textContent = "Checking...";
+  }
+  try {
+    const parsed = YTD_WORDBOOK.parseLearningDataImport(
+      await file.text(),
+      file.name,
+    );
+    const noteCount = parsed.notes.length;
+    const wordbookCount = parsed.wordbook.length;
+    const confirmed = window.confirm(
+      `Import ${wordbookCount} Wordbook entries${noteCount ? ` and ${noteCount} Notes` : ""}? Existing records with the same stable identity will be kept, and nothing will be overwritten.`,
+    );
+    if (!confirmed) {
+      setWordbookImportStatus("Import cancelled. No data was changed.");
+      return;
+    }
+    if (button) button.textContent = "Importing...";
+    const result = await chrome.runtime.sendMessage({
+      action: "importLearningData",
+      data: parsed,
+    });
+    if (!result?.success) throw new Error(result?.error || "Import failed");
+    setWordbookImportStatus(
+      `Imported ${result.addedWordbook} Wordbook entries and ${result.addedNotes} Notes; skipped ${result.skippedWordbook + result.skippedNotes} existing records.`,
+    );
+    setWordbookFilter(true);
+    await Promise.all([
+      loadWordbookEntries(null),
+      loadNotes(
+        document.getElementById("notesFilterAll")?.classList.contains("active")
+          ? null
+          : currentVideoId,
+      ),
+      refreshLearningDataSafetyNotice(),
+    ]);
+    if (button) button.textContent = "Imported";
+  } catch (error) {
+    setWordbookImportStatus(`Import stopped: ${error.message}`, true);
+    if (button) button.textContent = "Import Failed";
+  } finally {
+    setTimeout(() => {
+      if (button) {
+        button.disabled = false;
+        button.textContent = originalText;
+      }
+    }, 1800);
   }
 }
 

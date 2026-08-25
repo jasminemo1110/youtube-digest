@@ -12,6 +12,13 @@
   const MAX_EXPLANATION = 2000;
   const MAX_SENTENCE = 3000;
   const CURRENT_DIAGNOSIS_VERSION = 2;
+  const NOTE_ENTRY_LIMIT = 100;
+  const NOTE_WARNING_COUNT = 90;
+  const WORDBOOK_ENTRY_LIMIT = 500;
+  const WORDBOOK_WARNING_COUNT = 450;
+  const STORAGE_WARNING_RATIO = 0.9;
+  const LEARNING_DATA_BACKUP_FORMAT = "youtube-digest-learning-data";
+  const LEARNING_DATA_BACKUP_VERSION = 1;
 
   function cleanText(value, maxLength = MAX_EXPLANATION) {
     return String(value || "")
@@ -276,6 +283,230 @@
     return `${year}-${month}-${day}`;
   }
 
+  function storageWarning(value = {}) {
+    const usedBytes = Math.max(0, Number(value.usedBytes) || 0);
+    const quotaBytes = Math.max(0, Number(value.quotaBytes) || 0);
+    const noteCount = Math.max(0, Number(value.noteCount) || 0);
+    const wordbookCount = Math.max(0, Number(value.wordbookCount) || 0);
+    const warnings = [];
+
+    if (quotaBytes > 0 && usedBytes / quotaBytes >= STORAGE_WARNING_RATIO) {
+      const percentage = Math.min(
+        100,
+        Math.round((usedBytes / quotaBytes) * 100),
+      );
+      warnings.push(`Chrome storage is ${percentage}% full`);
+    }
+    if (noteCount >= NOTE_WARNING_COUNT) {
+      warnings.push(`Notes has ${noteCount} of ${NOTE_ENTRY_LIMIT} entries`);
+    }
+    if (wordbookCount >= WORDBOOK_WARNING_COUNT) {
+      warnings.push(
+        `Wordbook has ${wordbookCount} of ${WORDBOOK_ENTRY_LIMIT} entries`,
+      );
+    }
+
+    if (!warnings.length) return "";
+    const atHardLimit =
+      noteCount >= NOTE_ENTRY_LIMIT || wordbookCount >= WORDBOOK_ENTRY_LIMIT;
+    const action = atHardLimit
+      ? "New records are paused at the collection limit; back up your learning data before deleting or reorganizing entries."
+      : "Back up your learning data now so no records are lost.";
+    return `${warnings.join("; ")}. ${action}`;
+  }
+
+  function buildLearningDataBackup(notes, entries, exportedAt = new Date()) {
+    return JSON.stringify(
+      {
+        format: LEARNING_DATA_BACKUP_FORMAT,
+        version: LEARNING_DATA_BACKUP_VERSION,
+        exportedAt: exportedAt.toISOString(),
+        notes: Array.isArray(notes) ? notes : [],
+        wordbook: Array.isArray(entries) ? entries : [],
+      },
+      null,
+      2,
+    );
+  }
+
+  function normalizeImportedWordbookEntry(value) {
+    const entry = value && typeof value === "object" ? value : {};
+    return createWordbookEntry({
+      id: entry.id,
+      selectedText: entry.rawSelectedText || entry.selectedText,
+      sourceSentence: entry.rawSourceSentence || entry.sourceSentence,
+      explanation: {
+        rawSelectedText: entry.rawSelectedText || entry.selectedText,
+        learningForm: entry.selectedText,
+        entryType: entry.entryType,
+        assessment: entry.assessment,
+        assessmentEn: entry.assessmentEn,
+        assessmentZh: entry.assessmentZh,
+        pronunciation: entry.pronunciation,
+        englishExplanation: entry.englishExplanation,
+        chineseExplanation: entry.chineseExplanation,
+        usageNote: entry.usageNote,
+        rawSourceSentence: entry.rawSourceSentence || entry.sourceSentence,
+        cleanSourceSentence: entry.sourceSentence,
+        sourceSentenceZh: entry.sourceSentenceZh,
+      },
+      videoId: entry.videoId,
+      videoUrl: entry.timestampedUrl,
+      videoTitle: entry.videoTitle,
+      channelName: entry.channelName,
+      timestampSeconds: entry.timestampSeconds,
+      createdAt: entry.createdAt,
+    });
+  }
+
+  function splitMarkdownTableRow(line) {
+    const source = String(line || "").trim();
+    if (!source.startsWith("|") || !source.endsWith("|")) return [];
+    const cells = [];
+    let cell = "";
+    const body = source.slice(1, -1);
+    for (let index = 0; index < body.length; index += 1) {
+      const character = body[index];
+      if (character === "\\" && index + 1 < body.length) {
+        const next = body[index + 1];
+        if (next === "|" || next === "\\") {
+          cell += next;
+          index += 1;
+          continue;
+        }
+      }
+      if (character === "|") {
+        cells.push(cell.trim());
+        cell = "";
+      } else {
+        cell += character;
+      }
+    }
+    cells.push(cell.trim());
+    return cells;
+  }
+
+  function parseTimestampFromSource(sourceCell) {
+    const linkMatch = String(sourceCell || "").match(
+      /\[([^\]]*)\]\((https?:\/\/[^\s)]+)\)/,
+    );
+    const label = cleanText(linkMatch?.[1], 1000);
+    const timestampedUrl = cleanText(linkMatch?.[2], 2000);
+    let videoId = "";
+    let timestampSeconds = 0;
+    if (timestampedUrl) {
+      try {
+        const url = new URL(timestampedUrl);
+        videoId = cleanText(url.searchParams.get("v"), 100);
+        timestampSeconds = Math.max(
+          0,
+          Math.floor(Number(String(url.searchParams.get("t") || "0").replace(/s$/i, "")) || 0),
+        );
+      } catch {
+        // The row still carries useful learning content even if its link is old.
+      }
+    }
+    const videoTitle = cleanText(label.replace(/\s+·\s+\d+:\d{2}\s*$/, ""), 500);
+    return { videoId, timestampSeconds, timestampedUrl, videoTitle };
+  }
+
+  function parseWordbookMarkdown(markdown) {
+    const lines = String(markdown || "").split(/\r?\n/);
+    const headerIndex = lines.findIndex((line) =>
+      /^\|\s*Date\s*\|\s*Word \/ Phrase\s*\|/.test(line),
+    );
+    if (headerIndex === -1) {
+      throw new Error("This is not a YouTube Digest Wordbook Markdown export.");
+    }
+
+    const entries = [];
+    for (let index = headerIndex + 2; index < lines.length; index += 1) {
+      if (!lines[index].trim()) break;
+      const cells = splitMarkdownTableRow(lines[index]);
+      if (cells.length !== 7) {
+        throw new Error(`Wordbook row ${entries.length + 1} is malformed.`);
+      }
+      const [date, selectedText, pronunciation, meaningCell, chineseCell, exampleCell, sourceCell] = cells;
+      const exampleParts = exampleCell.split(/<br\s*\/?>/i).map((part) => cleanText(part, MAX_SENTENCE));
+      const rawSelectedPart = exampleParts.find((part) => part.startsWith("Raw selection:"));
+      const rawSourcePart = exampleParts.find((part) => part.startsWith("Raw subtitle:"));
+      const cleanExamples = exampleParts.filter(
+        (part) => !part.startsWith("Raw selection:") && !part.startsWith("Raw subtitle:"),
+      );
+      const correctionEnMatch = meaningCell.match(/(?:^|\s)Correction note:\s*(.+)$/i);
+      const correctionZhMatch = chineseCell.match(/(?:^|\s)纠正说明：\s*(.+)$/);
+      const englishExplanation = cleanText(
+        correctionEnMatch ? meaningCell.slice(0, correctionEnMatch.index) : meaningCell,
+        MAX_EXPLANATION,
+      );
+      const chineseExplanation = cleanText(
+        correctionZhMatch ? chineseCell.slice(0, correctionZhMatch.index) : chineseCell,
+        MAX_EXPLANATION,
+      );
+      const rawSelectedText = cleanText(
+        rawSelectedPart?.slice("Raw selection:".length) || selectedText,
+        MAX_WORD,
+      );
+      const sourceSentence = cleanExamples[0] || selectedText;
+      const rawSourceSentence = cleanText(
+        rawSourcePart?.slice("Raw subtitle:".length) || sourceSentence,
+        MAX_SENTENCE,
+      );
+      const source = parseTimestampFromSource(sourceCell);
+      const corrected = Boolean(
+        correctionEnMatch || correctionZhMatch || rawSelectedPart || rawSourcePart,
+      );
+      entries.push(
+        normalizeImportedWordbookEntry({
+          selectedText,
+          rawSelectedText,
+          pronunciation,
+          englishExplanation,
+          chineseExplanation,
+          usageNote: "",
+          sourceSentence,
+          rawSourceSentence,
+          sourceSentenceZh: cleanExamples[1] || "",
+          assessment: corrected ? "corrected" : "as_is",
+          assessmentEn: cleanText(correctionEnMatch?.[1], MAX_EXPLANATION),
+          assessmentZh: cleanText(correctionZhMatch?.[1], MAX_EXPLANATION),
+          ...source,
+          createdAt: Date.parse(`${date}T12:00:00`) || Date.now(),
+        }),
+      );
+    }
+    if (!entries.length) throw new Error("The Wordbook export contains no entries.");
+    return entries;
+  }
+
+  function parseLearningDataImport(text, fileName = "") {
+    const source = String(text || "");
+    const looksLikeJson = fileName.toLowerCase().endsWith(".json") || source.trim().startsWith("{");
+    if (!looksLikeJson) {
+      return { format: "wordbook-markdown", notes: [], wordbook: parseWordbookMarkdown(source) };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(source);
+    } catch {
+      throw new Error("The learning-data backup is not valid JSON.");
+    }
+    if (
+      parsed?.format !== LEARNING_DATA_BACKUP_FORMAT ||
+      Number(parsed?.version) !== LEARNING_DATA_BACKUP_VERSION
+    ) {
+      throw new Error("This is not a supported YouTube Digest learning-data backup.");
+    }
+    const notes = Array.isArray(parsed.notes) ? parsed.notes : [];
+    const wordbook = Array.isArray(parsed.wordbook)
+      ? parsed.wordbook.map(normalizeImportedWordbookEntry)
+      : [];
+    if (!notes.length && !wordbook.length) {
+      throw new Error("The learning-data backup contains no records.");
+    }
+    return { format: LEARNING_DATA_BACKUP_FORMAT, notes, wordbook };
+  }
+
   function escapeTableCell(value) {
     return cleanText(value, 10000)
       .replace(/\\/g, "\\\\")
@@ -361,6 +592,14 @@
   }
 
   const api = {
+    LEARNING_DATA_BACKUP_FORMAT,
+    LEARNING_DATA_BACKUP_VERSION,
+    NOTE_ENTRY_LIMIT,
+    NOTE_WARNING_COUNT,
+    STORAGE_WARNING_RATIO,
+    WORDBOOK_ENTRY_LIMIT,
+    WORDBOOK_WARNING_COUNT,
+    buildLearningDataBackup,
     buildWordbookMarkdown,
     canonicalRecordIdentity,
     createWordbookEntry,
@@ -372,6 +611,10 @@
     hasCurrentTranscriptDiagnosis,
     normalizeAssessment,
     normalizeExplanation,
+    normalizeImportedWordbookEntry,
+    parseLearningDataImport,
+    parseWordbookMarkdown,
+    storageWarning,
     upgradeLegacyEntry,
     validateExplanationPayload,
     wordbookEntryToMarkdownRow,

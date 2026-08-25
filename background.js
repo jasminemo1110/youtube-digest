@@ -19,6 +19,10 @@ const DEBUG = false;
 const AI_PROVIDER_IDLE_TIMEOUT_MS = 50_000;
 const AI_PROVIDER_HARD_TIMEOUT_MS = 120_000;
 const AI_PROVIDER_MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
+const NOTE_ENTRY_LIMIT = 100;
+const WORDBOOK_ENTRY_LIMIT = 500;
+const WORDBOOK_STORAGE_KEY = "ytd_wordbook";
+const NOTES_STORAGE_KEY = "ytd_notes";
 const debugLog = (...args) => {
   if (DEBUG) console.log(...args);
 };
@@ -430,6 +434,27 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
   if (message.action === "deleteWordbookEntry") {
     handleDeleteWordbookEntry(message.entryId)
+      .then(sendResponse)
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
+  if (message.action === "getLearningDataStatus") {
+    getLearningDataStatus()
+      .then(sendResponse)
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
+  if (message.action === "getLearningDataBackup") {
+    handleGetLearningDataBackup()
+      .then(sendResponse)
+      .catch((err) => sendResponse({ success: false, error: err.message }));
+    return true;
+  }
+
+  if (message.action === "importLearningData") {
+    handleImportLearningData(message.data)
       .then(sendResponse)
       .catch((err) => sendResponse({ success: false, error: err.message }));
     return true;
@@ -1228,9 +1253,9 @@ async function handleSaveNote(
         createdAt: Date.now(),
       };
 
-      await saveNoteToStorage(note);
+      const storageStatus = await saveNoteToStorage(note);
       chrome.runtime.sendMessage({ action: "noteSaved", note }).catch(() => {});
-      return { success: true, note };
+      return { success: true, note, warning: storageStatus.warning };
     }
 
     // First, try to get the transcript from the digest cache. The side panel
@@ -1359,12 +1384,12 @@ async function handleSaveNote(
     };
 
     // Save to storage
-    await saveNoteToStorage(note);
+    const storageStatus = await saveNoteToStorage(note);
 
     // Notify side panel to refresh notes list
     chrome.runtime.sendMessage({ action: "noteSaved", note }).catch(() => {});
 
-    return { success: true, note };
+    return { success: true, note, warning: storageStatus.warning };
   } catch (error) {
     console.error("[YouTube Digest] Save note error:", error);
     return { success: false, error: error.message };
@@ -1455,16 +1480,18 @@ async function cleanupNoteText(
  * Saves a note to chrome.storage.local
  */
 async function saveNoteToStorage(note) {
-  const result = await chrome.storage.local.get("ytd_notes");
-  const notes = result.ytd_notes || [];
-  notes.unshift(note); // Add to beginning (newest first)
-
-  // Keep only last 100 notes to prevent storage bloat
-  if (notes.length > 100) {
-    notes.splice(100);
+  const result = await chrome.storage.local.get(NOTES_STORAGE_KEY);
+  const notes = Array.isArray(result[NOTES_STORAGE_KEY])
+    ? result[NOTES_STORAGE_KEY]
+    : [];
+  if (notes.length >= NOTE_ENTRY_LIMIT) {
+    throw new Error(
+      `Notes has reached its ${NOTE_ENTRY_LIMIT}-entry safety limit. Back up your learning data before deleting or reorganizing records.`,
+    );
   }
-
-  await chrome.storage.local.set({ ytd_notes: notes });
+  notes.unshift(note); // Add to beginning (newest first)
+  await chrome.storage.local.set({ [NOTES_STORAGE_KEY]: notes });
+  return getLearningDataStatusAfterSave();
 }
 
 /**
@@ -1560,9 +1587,6 @@ async function handleExplainSelection(
   }
 }
 
-const WORDBOOK_STORAGE_KEY = "ytd_wordbook";
-const WORDBOOK_ENTRY_LIMIT = 500;
-
 async function migrateWordbookRecordIds(entries) {
   const source = Array.isArray(entries) ? entries : [];
   const migrated = await Promise.all(
@@ -1609,18 +1633,26 @@ async function handleSaveWordbookEntry(entryValue) {
         duplicate: true,
         upgraded: duplicate.upgraded,
         entry: duplicate.entry,
+        warning: (await getLearningDataStatusAfterSave()).warning,
       };
     }
 
-    entries.unshift(entry);
-    if (entries.length > WORDBOOK_ENTRY_LIMIT) {
-      entries.splice(WORDBOOK_ENTRY_LIMIT);
+    if (entries.length >= WORDBOOK_ENTRY_LIMIT) {
+      throw new Error(
+        `Wordbook has reached its ${WORDBOOK_ENTRY_LIMIT}-entry safety limit. Export or back up your learning data before deleting or reorganizing records.`,
+      );
     }
+    entries.unshift(entry);
     await chrome.storage.local.set({ [WORDBOOK_STORAGE_KEY]: entries });
     chrome.runtime
       .sendMessage({ action: "wordbookEntrySaved", entry })
       .catch(() => {});
-    return { success: true, duplicate: false, entry };
+    return {
+      success: true,
+      duplicate: false,
+      entry,
+      warning: (await getLearningDataStatusAfterSave()).warning,
+    };
   } catch (error) {
     return { success: false, error: error.message };
   }
@@ -1648,6 +1680,176 @@ async function handleDeleteWordbookEntry(entryId) {
     const filtered = entries.filter((entry) => entry.id !== entryId);
     await chrome.storage.local.set({ [WORDBOOK_STORAGE_KEY]: filtered });
     return { success: true };
+  } catch (error) {
+    return { success: false, error: error.message };
+  }
+}
+
+async function getLearningDataStatus() {
+  const bytesPromise =
+    typeof chrome.storage.local.getBytesInUse === "function"
+      ? chrome.storage.local.getBytesInUse(null).catch(() => 0)
+      : Promise.resolve(0);
+  const [stored, usedBytes] = await Promise.all([
+    chrome.storage.local.get([NOTES_STORAGE_KEY, WORDBOOK_STORAGE_KEY]),
+    bytesPromise,
+  ]);
+  const notes = Array.isArray(stored[NOTES_STORAGE_KEY])
+    ? stored[NOTES_STORAGE_KEY]
+    : [];
+  const wordbook = Array.isArray(stored[WORDBOOK_STORAGE_KEY])
+    ? stored[WORDBOOK_STORAGE_KEY]
+    : [];
+  const quotaBytes =
+    Number(chrome.storage.local.QUOTA_BYTES) || 10 * 1024 * 1024;
+  return {
+    success: true,
+    usedBytes,
+    quotaBytes,
+    noteCount: notes.length,
+    wordbookCount: wordbook.length,
+    warning:
+      typeof YTD_WORDBOOK !== "undefined"
+        ? YTD_WORDBOOK.storageWarning({
+            usedBytes,
+            quotaBytes,
+            noteCount: notes.length,
+            wordbookCount: wordbook.length,
+          })
+        : "",
+  };
+}
+
+async function getLearningDataStatusAfterSave() {
+  try {
+    return await getLearningDataStatus();
+  } catch (error) {
+    console.warn(
+      "[YouTube Digest] Record saved, but storage status is unavailable:",
+      error,
+    );
+    return { success: true, warning: "" };
+  }
+}
+
+async function handleGetLearningDataBackup() {
+  const stored = await chrome.storage.local.get([
+    NOTES_STORAGE_KEY,
+    WORDBOOK_STORAGE_KEY,
+  ]);
+  const notes = Array.isArray(stored[NOTES_STORAGE_KEY])
+    ? stored[NOTES_STORAGE_KEY]
+    : [];
+  const wordbook = await migrateWordbookRecordIds(
+    stored[WORDBOOK_STORAGE_KEY],
+  );
+  return { success: true, notes, wordbook };
+}
+
+function normalizeImportedNote(value, index) {
+  const note = value && typeof value === "object" ? value : {};
+  const clean = (input, maxLength) =>
+    String(input || "").replace(/\s+/g, " ").trim().slice(0, maxLength);
+  const text = clean(note.text, 3000);
+  if (!text) throw new Error(`Imported Note ${index + 1} has no text.`);
+  const timestampSeconds = Math.max(
+    0,
+    Math.floor(Number(note.timestampSeconds) || 0),
+  );
+  const videoId = clean(note.videoId, 100);
+  const canonicalUrl = videoId
+    ? YTD_SETTINGS.canonicalYouTubeUrl(videoId)
+    : "";
+  return {
+    id: clean(note.id, 150) || `note_import_${Date.now()}_${index}`,
+    videoId,
+    videoTitle: clean(note.videoTitle, 500) || "Untitled Video",
+    channelName: clean(note.channelName, 300),
+    timestamp: YTD_WORDBOOK.formatTimestamp(timestampSeconds),
+    timestampSeconds,
+    timestampedUrl: canonicalUrl
+      ? `${canonicalUrl}&t=${timestampSeconds}s`
+      : clean(note.timestampedUrl, 2000),
+    text,
+    rawText: clean(note.rawText || text, 3000),
+    createdAt: Number(note.createdAt) || Date.now(),
+  };
+}
+
+function noteImportIdentity(note) {
+  return [note.id, note.videoId, note.timestampSeconds, note.text].join("::");
+}
+
+async function handleImportLearningData(dataValue) {
+  try {
+    const data = dataValue && typeof dataValue === "object" ? dataValue : {};
+    const importedNotes = Array.isArray(data.notes) ? data.notes : [];
+    const importedWordbook = Array.isArray(data.wordbook) ? data.wordbook : [];
+    if (importedNotes.length > 2000 || importedWordbook.length > 2000) {
+      throw new Error("The import contains too many records to validate safely.");
+    }
+
+    const stored = await chrome.storage.local.get([
+      NOTES_STORAGE_KEY,
+      WORDBOOK_STORAGE_KEY,
+    ]);
+    const existingNotes = Array.isArray(stored[NOTES_STORAGE_KEY])
+      ? stored[NOTES_STORAGE_KEY]
+      : [];
+    const existingWordbook = await migrateWordbookRecordIds(
+      stored[WORDBOOK_STORAGE_KEY],
+    );
+    const normalizedNotes = importedNotes.map(normalizeImportedNote);
+    const normalizedWordbook = await Promise.all(
+      importedWordbook.map((entry) =>
+        YTD_WORDBOOK.ensureStableRecordId(
+          YTD_WORDBOOK.normalizeImportedWordbookEntry(entry),
+        ),
+      ),
+    );
+
+    const noteIds = new Set(existingNotes.map(noteImportIdentity));
+    const addedNotes = normalizedNotes.filter((note) => {
+      const identity = noteImportIdentity(note);
+      if (noteIds.has(identity)) return false;
+      noteIds.add(identity);
+      return true;
+    });
+    const wordbookIds = new Set(
+      existingWordbook.map((entry) => entry.recordId),
+    );
+    const addedWordbook = normalizedWordbook.filter((entry) => {
+      if (wordbookIds.has(entry.recordId)) return false;
+      wordbookIds.add(entry.recordId);
+      return true;
+    });
+    const nextNotes = [...addedNotes, ...existingNotes];
+    const nextWordbook = [...addedWordbook, ...existingWordbook];
+
+    if (nextNotes.length > NOTE_ENTRY_LIMIT) {
+      throw new Error(
+        `Import would create ${nextNotes.length} Notes, above the ${NOTE_ENTRY_LIMIT}-entry safety limit. Nothing was changed.`,
+      );
+    }
+    if (nextWordbook.length > WORDBOOK_ENTRY_LIMIT) {
+      throw new Error(
+        `Import would create ${nextWordbook.length} Wordbook entries, above the ${WORDBOOK_ENTRY_LIMIT}-entry safety limit. Nothing was changed.`,
+      );
+    }
+
+    await chrome.storage.local.set({
+      [NOTES_STORAGE_KEY]: nextNotes,
+      [WORDBOOK_STORAGE_KEY]: nextWordbook,
+    });
+    const status = await getLearningDataStatusAfterSave();
+    return {
+      success: true,
+      addedNotes: addedNotes.length,
+      addedWordbook: addedWordbook.length,
+      skippedNotes: importedNotes.length - addedNotes.length,
+      skippedWordbook: importedWordbook.length - addedWordbook.length,
+      warning: status.warning,
+    };
   } catch (error) {
     return { success: false, error: error.message };
   }

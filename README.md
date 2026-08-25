@@ -16,6 +16,7 @@ This is Jasmine's learning-focused fork of [Zara Zhang's original YouTube Digest
 - **Evidence-preserving Wordbook:** save words, phrases, expressions, or sentences together with their source context, original subtitle evidence, and video timestamp.
 - **Stable learning records:** use stable SHA-256 record IDs and duplicate protection so repeated explanations upgrade an existing entry instead of silently creating a new identity.
 - **Obsidian-friendly export:** export the complete unified Wordbook as one Markdown snapshot for long-term ownership and review.
+- **Recoverable learning data:** create a lossless JSON backup of Notes and Wordbook, and safely merge that backup or a prior Wordbook Markdown export without overwriting existing records.
 
 Turn every YouTube video into a resource for deep learning. YouTube Digest brings transcripts, bilingual translation, AI overviews, explanations, and timestamped notes into one Chrome side panel, so you can study ideas and language without losing your place.
 
@@ -67,7 +68,7 @@ If you prefer to do it yourself:
 7. Select the exact project folder you chose, which must contain `manifest.json`.
 8. Pin YouTube Digest from Chrome's Extensions menu if you want quick access.
 
-Because this is an unpacked extension, it does not update automatically. After downloading an update or changing local files, click **Reload** on the YouTube Digest card at `chrome://extensions`, then refresh open YouTube tabs. Moving or deleting the source folder breaks the unpacked extension until you load it again from the new location.
+Because this is an unpacked extension, it does not update automatically. After downloading an update or changing local files, click **Reload** on the YouTube Digest card at `chrome://extensions`, then refresh open YouTube tabs. Do not remove the existing extension card merely to update it: uninstalling clears its `chrome.storage.local` learning data. Moving or deleting the source folder breaks the unpacked extension until you load it again from the new location.
 
 ## Set up your API keys
 
@@ -127,6 +128,7 @@ Keys and settings are stored in Chrome's local extension storage on your device.
    snapshot. Words, phrases, expressions, and sentences stay together, and
    every row carries a hidden stable record ID for future duplicate checking.
 8. Save a note from the player or a key quote, then revisit it from **Notes**.
+9. Use **Backup Data** to download a lossless JSON copy of Notes and Wordbook. **Import** safely merges that backup or an earlier YouTube Digest Wordbook Markdown export and keeps existing records when stable identities match.
 
 ## What works today
 
@@ -144,6 +146,7 @@ Keys and settings are stored in Chrome's local extension storage on your device.
   timestamps, stable SHA-256 record IDs, duplicate protection, and
   Obsidian-friendly Markdown snapshot export.
 - Local notes and a local cache for recent transcript and digest results.
+- Learning-data safety warnings at 90 of 100 Notes, 450 of 500 Wordbook entries, or 90% of Chrome's local extension quota. Hard collection limits pause new saves instead of silently deleting the oldest records.
 - DeepSeek V4 Flash for all published AI features. Other providers require a local code adaptation and are not supported by this published version.
 
 Shorts, live streams, private or access-restricted videos, and videos without an available native transcript may not work. Firefox, Safari, mobile browsers, and other Chromium browsers are not currently tested or supported.

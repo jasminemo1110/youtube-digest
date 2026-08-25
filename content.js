@@ -605,12 +605,13 @@ async function saveCurrentNote() {
           '<span style="letter-spacing: 0.2px;">SAVED</span>';
         noteButton.style.background = "#7c8b6f";
       }
-      showNoteSavedToast(result.note);
+      showNoteSavedToast(result.note, result.warning);
     } else {
       if (noteButton) {
         noteButton.innerHTML =
           '<span style="letter-spacing: 0.2px;">ERROR</span>';
       }
+      showNoteStorageErrorToast(result.error);
       console.error("[YouTube Digest] Save note error:", result.error);
     }
   } catch (err) {
@@ -633,7 +634,7 @@ async function saveCurrentNote() {
 /**
  * Shows a toast notification when a note is saved.
  */
-function showNoteSavedToast(note) {
+function showNoteSavedToast(note, warning = "") {
   // Remove existing toast
   const existing = document.getElementById("ytd-note-toast");
   if (existing) existing.remove();
@@ -644,6 +645,7 @@ function showNoteSavedToast(note) {
     <div style="font-weight: 700; margin-bottom: 6px; color: #c8674f;">Note saved</div>
     <div style="font-size: 12px; color: #6b6258; margin-bottom: 8px;">${escapeHtmlForContent(note.timestamp)} — ${escapeHtmlForContent(note.videoTitle)}</div>
     <div style="font-size: 13px; line-height: 1.55; color: #2e2a24;">"${escapeHtmlForContent(note.text)}"</div>
+    ${warning ? `<div style="margin-top: 10px; padding: 9px 10px; border-radius: 8px; background: #fff1d5; color: #70491d; font-size: 12px; line-height: 1.45;">${escapeHtmlForContent(warning)}</div>` : ""}
     <div style="margin-top: 10px; font-size: 11px;">
       <a href="${escapeHtmlForContent(note.timestampedUrl)}" style="color: #c8674f; font-weight: 600; text-decoration: none;">Copy link</a>
     </div>
@@ -692,6 +694,33 @@ function showNoteSavedToast(note) {
     toast.style.animation = "ytdSlideIn 0.3s ease reverse";
     setTimeout(() => toast.remove(), 300);
   }, 5000);
+}
+
+function showNoteStorageErrorToast(message) {
+  const existing = document.getElementById("ytd-note-toast");
+  if (existing) existing.remove();
+
+  const toast = document.createElement("div");
+  toast.id = "ytd-note-toast";
+  toast.innerHTML = `
+    <div style="font-weight: 700; margin-bottom: 6px; color: #a34a35;">Note was not saved</div>
+    <div style="font-size: 12px; line-height: 1.5; color: #5f4138;">${escapeHtmlForContent(message || "Chrome storage could not accept this record. Open YouTube Digest and back up your learning data.")}</div>
+  `;
+  toast.style.cssText = `
+    position: fixed;
+    bottom: 20px;
+    right: 20px;
+    z-index: 999999;
+    background: #fff8f4;
+    border: 1px solid rgba(163, 74, 53, 0.28);
+    border-radius: 14px;
+    padding: 16px 20px;
+    max-width: 350px;
+    box-shadow: 0 12px 32px rgba(50, 42, 32, 0.2);
+    font-family: system-ui, -apple-system, "Roboto", sans-serif;
+  `;
+  document.body.appendChild(toast);
+  setTimeout(() => toast.remove(), 6500);
 }
 
 // ============================================================
