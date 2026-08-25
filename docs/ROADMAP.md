@@ -2,6 +2,8 @@
 
 This roadmap records the next product stages for the Mobai Learning Fork. It is intentionally separate from `AGENTS.md`: the latter documents durable engineering constraints, while this file may evolve as priorities change.
 
+The cross-product translation mechanism derived from upstream `v1.2.0` is documented separately in [REUSABLE_TRANSLATION_ARCHITECTURE.md](REUSABLE_TRANSLATION_ARCHITECTURE.md). It distinguishes the verified YouTube implementation from the proposed reusable core and future Xdigest, web-page, and Japanese Q&A adapters.
+
 ## Current baseline
 
 The personalized learning workflow is now available on `main`:
