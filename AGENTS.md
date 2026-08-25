@@ -16,12 +16,15 @@
 - 茉白版本的长期功能包括双语 Overview、对齐翻译、保守的字幕纠错、语境 Explain 和统一 Wordbook。
 - 字幕文本、时间戳、视频 ID、语义分段 ID 和 Wordbook 稳定 ID 属于数据身份，不得在 AI 处理或迁移时随意重建。
 - AI 返回值一律视为不可信输入，必须校验结构、限制长度并安全渲染；确凿纠错应保留原始字幕证据。
+- Notes 和 Wordbook 不得因条目上限静默删除旧记录；达到硬上限时停止新增并明确提示。Notes 在 90/100 条、Wordbook 在 450/500 条时提醒备份；Chrome 本地扩展存储达到 90% 时同样提醒。
+- 学习数据备份只包含 Notes 与 Wordbook，不得包含密钥、设置或缓存；导入必须校验格式、按稳定身份去重、不覆盖现有记录，并在超出安全上限时整批停止。
+- 更新已安装的 unpacked 扩展使用 Chrome 的 Reload，不得建议用户先卸载旧扩展；卸载会清除 `chrome.storage.local` 中的学习数据。
 
 ## 主要文件
 
 - `background.js`：Supadata、AI Provider、缓存、Notes 和 Wordbook 的后台协调。
-- `sidepanel.js`：视频阅读、翻译、Explain、Notes、Wordbook 与导出交互。
-- `wordbook.js`：学习记录校验、稳定 ID、兼容升级与 Markdown 导出。
+- `sidepanel.js`：视频阅读、翻译、Explain、Notes、Wordbook、备份与导入交互。
+- `wordbook.js`：学习记录校验、稳定 ID、兼容升级、Markdown 导出与学习数据备份格式。
 - `settings.js` / `options.js`：Provider 设置、本地密钥和设置迁移。
 - `prompts/`：分析、翻译、解释与 Note 清理提示词。
 - `scripts/check-release.sh`：发布白名单、引用完整性和敏感信息检查。
