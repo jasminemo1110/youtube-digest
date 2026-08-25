@@ -13,6 +13,8 @@ function loadSidepanelHelpers({
   clearTimeoutImpl = () => {},
 } = {}) {
   const listeners = { addListener() {} };
+  const sessionStorage = {};
+  const localStorage = {};
   const sandbox = {
     console,
     URL,
@@ -48,6 +50,16 @@ function loadSidepanelHelpers({
     },
     chrome: {
       runtime: { onMessage: listeners, sendMessage },
+      storage: {
+        local: {
+          get: async (key) => ({ [key]: localStorage[key] }),
+          set: async (values) => Object.assign(localStorage, values),
+        },
+        session: {
+          get: async (key) => ({ [key]: sessionStorage[key] }),
+          set: async (values) => Object.assign(sessionStorage, values),
+        },
+      },
       windows: { getCurrent: () => Promise.resolve({ id: 1 }) },
       tabs: { onUpdated: listeners, onActivated: listeners },
     },
@@ -68,8 +80,13 @@ function loadBackgroundHelpers({
   fetchImpl = fetch,
   setTimeoutImpl = () => 0,
   clearTimeoutImpl = () => {},
+  sidePanel = {
+    setPanelBehavior() {},
+    setOptions: () => Promise.resolve(),
+  },
 } = {}) {
   const listeners = { addListener() {} };
+  const localStorage = { ytd_settings: settings };
   const sandbox = {
     console,
     URL,
@@ -84,19 +101,29 @@ function loadBackgroundHelpers({
       storage: {
         local: {
           setAccessLevel: () => Promise.resolve(),
-          get: async () => ({ ytd_settings: settings }),
+          get: async (key) => {
+            if (key === null) return { ...localStorage };
+            if (Array.isArray(key)) {
+              return Object.fromEntries(key.map((item) => [item, localStorage[item]]));
+            }
+            return { [key]: localStorage[key] };
+          },
+          set: async (values) => Object.assign(localStorage, values),
+          remove: async (keys) => {
+            for (const key of Array.isArray(keys) ? keys : [keys]) {
+              delete localStorage[key];
+            }
+          },
         },
       },
       action: { onClicked: listeners },
-      sidePanel: {
-        setPanelBehavior() {},
-        setOptions: () => Promise.resolve(),
-      },
+      sidePanel,
       runtime: {
         onInstalled: listeners,
         onMessage: listeners,
         openOptionsPage() {},
         getURL: (resourcePath) => `chrome-extension://test/${resourcePath}`,
+        sendMessage: () => Promise.resolve({ success: true }),
       },
       tabs: { onUpdated: listeners, onActivated: listeners },
     },
@@ -104,12 +131,54 @@ function loadBackgroundHelpers({
       STORAGE_KEY: "ytd_settings",
       normalize: (value) => value,
       chatCompletionsUrl: (baseUrl) => `${baseUrl}/chat/completions`,
+      canonicalYouTubeUrl: (videoId) =>
+        `https://www.youtube.com/watch?v=${videoId}`,
     },
   };
   sandbox.globalThis = sandbox;
   vm.runInNewContext(read("background.js"), sandbox);
   return sandbox.__YTD_TRANSLATION_TESTING__;
 }
+
+test("non-YouTube tabs explicitly close before their panel is disabled", async () => {
+  const calls = [];
+  const background = loadBackgroundHelpers({
+    sidePanel: {
+      setPanelBehavior() {},
+      close: async (options) => calls.push(["close", options]),
+      setOptions: async (options) => calls.push(["setOptions", options]),
+    },
+  });
+
+  await background.updatePanelForTab(17, "https://example.com/page", 4);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ["close", { tabId: 17 }],
+    ["setOptions", { tabId: 17, enabled: false }],
+  ]);
+});
+
+test("a global panel closes by window when the tab close is rejected", async () => {
+  const calls = [];
+  const background = loadBackgroundHelpers({
+    sidePanel: {
+      setPanelBehavior() {},
+      close: async (options) => {
+        calls.push(["close", options]);
+        if (options.tabId) throw new Error("Global panel");
+      },
+      setOptions: async (options) => calls.push(["setOptions", options]),
+    },
+  });
+
+  await background.updatePanelForTab(17, "https://example.com/page", 4);
+
+  assert.deepEqual(JSON.parse(JSON.stringify(calls)), [
+    ["close", { tabId: 17 }],
+    ["close", { windowId: 4 }],
+    ["setOptions", { tabId: 17, enabled: false }],
+  ]);
+});
 
 function createFakeTimers() {
   let nextId = 1;
@@ -165,30 +234,116 @@ function streamingResponse(chunks, { ok = true, status = 200 } = {}) {
 const encode = (value) => new TextEncoder().encode(value);
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
-test("Transcript header exposes and wires Original, Chinese, and bilingual modes", () => {
+test("the header exposes one universal language control for all result tabs", () => {
   const html = read("sidepanel.html");
   const js = read("sidepanel.js");
+  assert.match(html, /id="transcriptModeControl"[\s\S]*aria-label="Content language"/);
+  assert.match(html, /id="transcriptModeControl"[\s\S]*id="tabsNav"/);
   assert.match(html, /data-transcript-mode="original"[\s\S]*?>Original</);
   assert.match(html, /data-transcript-mode="zh"[\s\S]*?>\u4e2d\u6587</);
   assert.match(html, /data-transcript-mode="bilingual"[\s\S]*?>\u53cc\u8bed</);
-  assert.match(js, /handleTranscriptModeChange\(button\.dataset\.transcriptMode\)/);
+  assert.match(js, /handleDisplayLanguageModeChange\(button\.dataset\.transcriptMode\)/);
   assert.match(js, /contentType: "transcriptBatch"/);
+  assert.match(js, /contentType: "interfaceBatch"/);
+  assert.match(js, /translateNotesContent/);
+  assert.doesNotMatch(`${html}\n${js}`, /overview-mode-btn|translateOverviewContent/);
+  assert.match(
+    js,
+    /renderOverviewLanguagePair\([\s\S]*?currentTranscriptMode/,
+  );
+  assert.match(
+    js,
+    /activeTabName !== "wordbook" \? "inline-flex" : "none"/,
+  );
   assert.doesNotMatch(js, /English \+ Chinese/);
-  assert.match(js, /Original \(\$\{language\}\)/);
+  assert.doesNotMatch(`${html}\n${js}`, /From video subtitles/);
 });
 
-test("Overview defaults to bilingual and exposes all three language modes", () => {
+test("new videos default to Original while returning videos restore their choice", async () => {
+  const { loadDisplayLanguageMode, saveDisplayLanguageMode } =
+    loadSidepanelHelpers();
+
+  await saveDisplayLanguageMode("video-a", "bilingual");
+  assert.equal(await loadDisplayLanguageMode("video-a"), "bilingual");
+  assert.equal(await loadDisplayLanguageMode("unseen-video"), "original");
+});
+
+test("Notes shares progressive batching while Overview reuses stored bilingual fields", () => {
+  const js = read("sidepanel.js");
+  const transcriptFunction = js.match(
+    /async function translateTranscript\(\)[\s\S]*?\n}\n\nfunction setTranslatingSpinner/,
+  )?.[0];
+
+  assert.ok(transcriptFunction);
+  assert.doesNotMatch(transcriptFunction, /translationGeneration \+= 1/);
+  assert.match(js, /const TRANSLATION_BATCH_SIZE = 3/);
+  assert.match(
+    js,
+    /const batch = missing\.slice\(start, start \+ TRANSLATION_BATCH_SIZE\)[\s\S]*?rerender\(\);[\s\S]*?await updateCache\(\)/,
+  );
+  assert.match(
+    js,
+    /tabName === "overview"[\s\S]*?currentAnalysis[\s\S]*?renderAnalysisResults\(currentAnalysis\)/,
+  );
+  assert.match(
+    js,
+    /Translate only the visible tab[\s\S]*?tabName === "notes"[\s\S]*?translateNotesContent\(\)/,
+  );
+  assert.match(
+    js,
+    /activeTabName === "notes"[\s\S]*?translateNotesContent\(\)[\s\S]*?activeTabName === "transcript"[\s\S]*?translateTranscript\(\)/,
+  );
+  assert.doesNotMatch(js, /getOverviewTranslationSegments|translateOverviewContent/);
+});
+
+test("transcript reading position survives a side panel close", async () => {
+  const { saveTranscriptViewState, loadTranscriptViewState } =
+    loadSidepanelHelpers();
+
+  await saveTranscriptViewState("video-a", 427.5);
+  const restored = await loadTranscriptViewState("video-a");
+
+  assert.deepEqual(JSON.parse(JSON.stringify(restored)), {
+    videoId: "video-a",
+    scrollTop: 427.5,
+  });
+});
+
+test("selected transcript notes keep exact text and row timestamp", async () => {
+  const providerMustNotRun = async () => {
+    throw new Error("Selected note must not call a provider");
+  };
+  const { handleSaveNote } = loadBackgroundHelpers({
+    fetchImpl: providerMustNotRun,
+  });
+
+  const result = await handleSaveNote(
+    "video123",
+    92.9,
+    "Test video",
+    "Test channel",
+    "  The selected words stay exact.  ",
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.note.text, "The selected words stay exact.");
+  assert.equal(result.note.rawText, "The selected words stay exact.");
+  assert.equal(result.note.timestamp, "1:32");
+  assert.equal(result.note.timestampSeconds, 92);
+  assert.equal(
+    result.note.timestampedUrl,
+    "https://www.youtube.com/watch?v=video123&t=92s",
+  );
+});
+
+test("Overview uses the global mode with stored bilingual analysis fields", () => {
   const html = read("sidepanel.html");
   const prompt = read("prompts/analysis.md");
   const helpers = loadSidepanelHelpers();
 
   assert.match(html, /id="overallSummary"/);
-  assert.match(html, /data-overview-mode="original"[\s\S]*?>Original</);
-  assert.match(html, /data-overview-mode="zh"[\s\S]*?>\u4e2d\u6587</);
-  assert.match(
-    html,
-    /class="overview-mode-btn active"[\s\S]*?data-overview-mode="bilingual"[\s\S]*?aria-pressed="true"[\s\S]*?>\u53cc\u8bed</,
-  );
+  assert.match(html, /id="transcriptModeControl"/);
+  assert.doesNotMatch(html, /data-overview-mode|overview-mode-btn/);
   assert.equal(
     helpers.getOverviewCopyText("English quote", "\u4e2d\u6587\u5f15\u8bed", "bilingual"),
     "English quote\n\u4e2d\u6587\u5f15\u8bed",
@@ -200,6 +355,10 @@ test("Overview defaults to bilingual and exposes all three language modes", () =
   assert.match(prompt, /"overallSummary"/);
   assert.match(prompt, /"titleOriginal"/);
   assert.match(prompt, /"quoteZh"/);
+  assert.match(
+    read("sidepanel.js"),
+    /renderOverviewLanguagePair\(chapter\.titleOriginal, chapter\.titleZh, currentTranscriptMode/,
+  );
 });
 
 test("bilingual analysis validator rebuilds schema and rejects old caches", () => {
@@ -395,6 +554,7 @@ test("background rejects unsupported language fallthrough and malformed batches"
   const source = read("background.js");
   const { validateTranscriptBatchRequest } = loadBackgroundHelpers();
   assert.match(source, /targetLanguage !== "zh"/);
+  assert.match(source, /\["transcriptBatch", "interfaceBatch"\]/);
   assert.throws(
     () => validateTranscriptBatchRequest({ segments: [] }),
     /1 to 4 segments/,
@@ -610,6 +770,42 @@ test("DeepSeek retries one empty transcript JSON response without response_forma
   assert.deepEqual(requests[0].response_format, { type: "json_object" });
   assert.equal(Object.hasOwn(requests[1], "response_format"), false);
   assert.equal(requests[0].max_tokens, 1536);
+});
+
+test("interface batches use the dedicated Overview and Notes translation prompt", async () => {
+  const requests = [];
+  const helpers = loadBackgroundHelpers({
+    fetchImpl: async (url, options) => {
+      if (url.startsWith("chrome-extension://")) {
+        return { ok: true, text: async () => read("prompts/translation.md") };
+      }
+      requests.push(JSON.parse(options.body));
+      return {
+        ok: true,
+        json: async () => ({
+          choices: [{
+            message: {
+              content: '{"segments":[{"id":"note-1","text":"\u4e2d\u6587\u7b14\u8bb0\u3002"}]}',
+            },
+          }],
+        }),
+      };
+    },
+  });
+
+  const result = await helpers.handleTranslateContent(
+    { segments: [{ id: "note-1", text: "Saved note." }] },
+    "interfaceBatch",
+    "zh",
+    "Video",
+  );
+
+  assert.equal(result.success, true);
+  assert.equal(result.translatedContent.segments[0].text, "\u4e2d\u6587\u7b14\u8bb0\u3002");
+  assert.match(
+    requests[0].messages[0].content,
+    /chapter titles, summaries, quotes, and saved notes/,
+  );
 });
 
 test("translation message watchdog rejects, clears its timer, and ignores late replies", async () => {
