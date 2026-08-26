@@ -68,7 +68,7 @@ If you prefer to do it yourself:
 7. Select the exact project folder you chose, which must contain `manifest.json`.
 8. Pin YouTube Digest from Chrome's Extensions menu if you want quick access.
 
-Because this is an unpacked extension, it does not update automatically. After downloading an update or changing local files, click **Reload** on the YouTube Digest card at `chrome://extensions`, then refresh open YouTube tabs. Do not remove the existing extension card merely to update it: uninstalling clears its `chrome.storage.local` learning data. Moving or deleting the source folder breaks the unpacked extension until you load it again from the new location.
+Because this is an unpacked extension, it does not update automatically. Keep using the same permanent folder that Chrome loaded: when you download an update, replace the files **inside that existing folder** rather than loading a new version-numbered folder. Then click **Reload** on the YouTube Digest card at `chrome://extensions` and refresh open YouTube tabs. Do not remove the existing extension card merely to update it: uninstalling clears its `chrome.storage.local` learning data. Moving or deleting the source folder breaks the unpacked extension until you load it again from the new location. ZIP files are for first-time installation, sharing, or release archives, not the normal update mechanism.
 
 ## Set up your API keys
 
