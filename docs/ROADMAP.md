@@ -13,11 +13,12 @@ core and future X Digest, web-page, and Japanese Q&A adapters.
 
 ## Status snapshot — 2026-08-26
 
-The current release candidate is on
-`codex/integrate-upstream-v1.2.0`. It has been pushed to `origin`, but has not
-yet been merged into `main` or published as a GitHub Release.
+The integrated Mobai Learning Fork is published as
+[`v1.3.0`](https://github.com/jasminemo1110/youtube-digest/releases/tag/v1.3.0)
+on `main`. The verified ZIP and SHA-256 checksum are attached to the GitHub
+Release; the upstream `v1.2.0` tag remains unchanged.
 
-The candidate integrates upstream `v1.2.0` while preserving the fork's learning
+The release integrates upstream `v1.2.0` while preserving the fork's learning
 workflow:
 
 - transcript search and one Original, Chinese, or bilingual display control;
@@ -31,7 +32,7 @@ workflow:
 - lossless learning-data backup, safe Merge import, capacity warnings, release
   checks, and extension packaging.
 
-The candidate passes 76 automated tests, `npm run check`, and `npm run package`.
+The release passes 76 automated tests, `npm run check`, and `npm run package`.
 A real-Chrome recovery rehearsal restored one disposable Note and one disposable
 Wordbook record, automatically downloaded the pre-restore safety backup, and
 confirmed that importing the same file again adds no duplicates. JSON backup
@@ -39,7 +40,7 @@ and the complete Markdown export both downloaded successfully. Destructive
 capacity-limit testing remains automated so the user's real learning collection
 is not filled with synthetic records.
 
-## Completed in the current candidate
+## Completed in `v1.3.0`
 
 ### 1. Upstream `v1.2.0` integration
 
@@ -77,7 +78,7 @@ is not filled with synthetic records.
 - The README explicitly warns users to Reload an installed extension instead of
   uninstalling it, because uninstalling clears `chrome.storage.local`.
 
-### 3. Recovery and export verification
+### 4. Recovery and export verification
 
 - Added automatic current-state JSON backup before every confirmed import.
 - Restored a disposable Note and Wordbook record in the real unpacked extension.
@@ -87,19 +88,23 @@ is not filled with synthetic records.
   the complete Notes + Wordbook snapshot.
 - Kept legacy Wordbook Markdown import compatibility without retaining a
   duplicate Wordbook-only export button.
+- Confirmed the unified Settings, Export Markdown, Backup Data, and Import
+  toolbar in the fixed real-Chrome extension folder; narrow panels wrap long
+  labels instead of truncating them.
 
-## P1.5 — Remaining release readiness
+### 5. Formal fork release
 
-### 1. Remaining Chrome checks
+- Released `v1.3.0` from the final verified `main` commit without rewriting
+  public history.
+- Published `youtube-digest-v1.3.0.zip` and its SHA-256 checksum file.
+- The final ZIP digest is
+  `8a2b4607b9a8532e1be8aedb79cdc925eb0e48c0a196510d7a6604d39141fae7`.
+- Retained upstream attribution, added `CHANGELOG.md`, and documented safe
+  Reload-based updates for the permanent unpacked-extension folder.
 
-- Reload the final unified toolbar build in the fixed unpacked-extension folder
-  and confirm Settings, Export Markdown, Backup Data, and Import appear in one
-  row above the content tabs.
-- Keep the 90/100 Notes, 450/500 Wordbook, and 90% storage warning thresholds
-  covered by automated tests; do not fill the user's real collection merely to
-  exercise those destructive boundary states.
+## Post-release maintenance
 
-### 2. Restore preview and migration boundary
+### 1. Restore preview and migration boundary
 
 The current confirmation shows the file's total Notes and Wordbook counts. A
 future refinement should preview:
@@ -115,35 +120,7 @@ the verified recovery boundary. A destructive
 **Replace** mode is deliberately not planned unless a concrete recovery use case
 requires it; Merge remains the product default and safety boundary.
 
-### 3. Complete human-readable exports
-
-- Use one **Export Markdown** action for a complete Notes + Wordbook snapshot;
-  individual Markdown buttons were deliberately removed to avoid duplicate
-  exports and UI ambiguity.
-- Keep the current-video transcript export separate so a learning-data snapshot
-  does not unexpectedly include large transcript caches.
-- Preserve source video and timestamp links in every relevant record.
-
-### 4. Formal fork release
-
-Prepare a recognizable first release of the integrated fork:
-
-- decide the final version and release name rather than reusing the upstream tag
-  ambiguously;
-- align the manifest and package metadata;
-- add a concise `CHANGELOG.md`;
-- merge the verified candidate into `main` without rewriting public history;
-- create a Git tag and GitHub Release;
-- attach the verified extension ZIP and SHA-256 checksum;
-- document installation and safe Reload-based upgrades;
-- retain upstream attribution and identify the Mobai learning additions;
-- run `npm test`, `npm run check`, and `npm run package` from the final commit;
-- verify the packaged extension on a real YouTube watch page.
-
-Tagging, creating a GitHub Release, attaching assets, and merging to `main` are
-explicit publishing steps and require final confirmation.
-
-### 5. Open-source contribution basics
+### 2. Open-source contribution basics
 
 - Add Bug Report and Feature Request issue templates.
 - Add a concise `CONTRIBUTING.md` covering setup, verification, and scope.
@@ -153,12 +130,11 @@ explicit publishing steps and require final confirmation.
   fork; upstream changes should be discussed with the upstream project when
   appropriate.
 
-## P1.5 recommended order
+## Recommended maintenance order
 
-1. Reload and verify the final unified data toolbar in Chrome.
-2. Merge the verified candidate into `main`.
-3. Package from the final `main` commit and create the `v1.3.0` release.
-4. Add contribution templates and guidance in the next maintenance pass.
+1. Add contribution templates and guidance.
+2. Add richer import previews before the backup schema needs a migration.
+3. Let real usage of `v1.3.0` determine which P2 candidate should come next.
 
 Each independent verified step should be committed separately. Any uncertain
 migration, storage redesign, or destructive import behavior belongs on a
