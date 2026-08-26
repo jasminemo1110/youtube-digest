@@ -15,7 +15,7 @@ This is Jasmine's learning-focused fork of [Zara Zhang's original YouTube Digest
 - **Context-aware Explain:** select transcript text for a bilingual explanation, concise example, and a conservative transcript check that changes only well-supported errors.
 - **Evidence-preserving Wordbook:** save words, phrases, expressions, or sentences together with their source context, original subtitle evidence, and video timestamp.
 - **Stable learning records:** use stable SHA-256 record IDs and duplicate protection so repeated explanations upgrade an existing entry instead of silently creating a new identity.
-- **Obsidian-friendly export:** export Notes, the unified Wordbook, or one complete Markdown learning snapshot for long-term ownership and review.
+- **Obsidian-friendly export:** export one complete Notes + Wordbook Markdown learning snapshot for long-term ownership and review.
 - **Recoverable learning data:** create a lossless JSON backup of Notes and Wordbook, and safely merge that backup or a prior Wordbook Markdown export without overwriting existing records. A current-state safety backup downloads automatically before every restore.
 
 Turn every YouTube video into a resource for deep learning. YouTube Digest brings transcripts, bilingual translation, AI overviews, explanations, and timestamped notes into one Chrome side panel, so you can study ideas and language without losing your place.
@@ -38,7 +38,7 @@ YouTube Digest is a bring-your-own-key project installed locally from GitHub. It
 - Explain selected transcript text or save it directly as a timestamped note.
 - Keep your transcript position across navigation, with the panel closing automatically outside YouTube video pages.
 - Back up and Merge-restore Notes and Wordbook without exporting API keys, settings, or caches; every restore first downloads a current-state safety backup.
-- Export Notes Markdown, Wordbook Markdown, or a complete Notes + Wordbook snapshot for Obsidian.
+- Use one **Export Markdown** action to archive all Notes and Wordbook records together for Obsidian.
 - Warn before Notes, Wordbook, or Chrome local extension storage reaches its safety limit, and never silently replace old learning records.
 
 ## Install with your coding agent
@@ -128,11 +128,11 @@ Keys and settings are stored in Chrome's local extension storage on your device.
 6. When a correction is well supported, review the recommended learning form
    beside the raw subtitle, then choose **Add to Wordbook**. The Wordbook keeps
    the clean learning form, concise example, and source timestamp.
-7. Export the complete unified wordbook as one Obsidian-friendly Markdown
-   snapshot. Words, phrases, expressions, and sentences stay together, and
-   every row carries a hidden stable record ID for future duplicate checking.
+7. Use **Export Markdown** to create one Obsidian-friendly snapshot containing
+   all Notes and Wordbook records. Every record keeps its source context,
+   timestamp, and stable identity for future duplicate checking.
 8. Save a note from the player or a key quote, then revisit it from **Notes**.
-9. Use **Backup Data** to download a lossless JSON copy of Notes and Wordbook. **Import** safely merges that backup or an earlier YouTube Digest Wordbook Markdown export and keeps existing records when stable identities match.
+9. Use **Backup Data** to download a lossless JSON copy of Notes and Wordbook. **Import** safely merges that backup or an earlier YouTube Digest Wordbook Markdown export and keeps existing records when stable identities match. Settings, Markdown export, backup, import, and their status messages stay together above the content tabs.
 
 ## What works today
 

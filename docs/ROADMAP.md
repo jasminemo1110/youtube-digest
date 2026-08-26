@@ -11,7 +11,7 @@ documented separately in
 It distinguishes the verified YouTube implementation from the proposed reusable
 core and future X Digest, web-page, and Japanese Q&A adapters.
 
-## Status snapshot — 2026-08-25
+## Status snapshot — 2026-08-26
 
 The current release candidate is on
 `codex/integrate-upstream-v1.2.0`. It has been pushed to `origin`, but has not
@@ -31,10 +31,13 @@ workflow:
 - lossless learning-data backup, safe Merge import, capacity warnings, release
   checks, and extension packaging.
 
-The candidate passes 75 automated tests, `npm run check`, and `npm run package`.
-The upstream integration was manually exercised in Chrome before the latest
-data-safety UI was added; the final backup, import, and warning surfaces still
-need one real-Chrome recovery pass before release.
+The candidate passes 76 automated tests, `npm run check`, and `npm run package`.
+A real-Chrome recovery rehearsal restored one disposable Note and one disposable
+Wordbook record, automatically downloaded the pre-restore safety backup, and
+confirmed that importing the same file again adds no duplicates. JSON backup
+and the complete Markdown export both downloaded successfully. Destructive
+capacity-limit testing remains automated so the user's real learning collection
+is not filled with synthetic records.
 
 ## Completed in the current candidate
 
@@ -74,24 +77,27 @@ need one real-Chrome recovery pass before release.
 - The README explicitly warns users to Reload an installed extension instead of
   uninstalling it, because uninstalling clears `chrome.storage.local`.
 
+### 3. Recovery and export verification
+
+- Added automatic current-state JSON backup before every confirmed import.
+- Restored a disposable Note and Wordbook record in the real unpacked extension.
+- Repeated the same import and confirmed that both stable identities were
+  skipped instead of duplicated.
+- Consolidated human-readable archiving into one **Export Markdown** action for
+  the complete Notes + Wordbook snapshot.
+- Kept legacy Wordbook Markdown import compatibility without retaining a
+  duplicate Wordbook-only export button.
+
 ## P1.5 — Remaining release readiness
 
-### 1. Real-Chrome recovery verification
+### 1. Remaining Chrome checks
 
-Complete one end-to-end recovery rehearsal before merging to `main`:
-
-1. Populate a disposable Chrome profile with Notes and Wordbook records.
-2. Export the JSON backup and Wordbook Markdown.
-3. Import the JSON backup into a clean disposable profile.
-4. Confirm record counts, stable IDs, videos, timestamps, diagnosis fields, and
-   source context.
-5. Import the same file again and confirm that Merge adds no duplicates.
-6. Import a prior Markdown export and confirm its readable learning fields are
-   recovered.
-7. Exercise the 90/100 Notes, 450/500 Wordbook, and 90% storage warning states
-   with test data.
-
-Do not use the user's real learning collection for destructive limit tests.
+- Reload the final unified toolbar build in the fixed unpacked-extension folder
+  and confirm Settings, Export Markdown, Backup Data, and Import appear in one
+  row above the content tabs.
+- Keep the 90/100 Notes, 450/500 Wordbook, and 90% storage warning thresholds
+  covered by automated tests; do not fill the user's real collection merely to
+  exercise those destructive boundary states.
 
 ### 2. Restore preview and migration boundary
 
@@ -104,16 +110,16 @@ future refinement should preview:
 - the projected post-import collection counts.
 
 Before the backup schema changes, add explicit version-to-version migration
-functions and fixtures. An automatic pre-import safety snapshot is also worth
-adding after browser download behavior has been verified. A destructive
+functions and fixtures. The automatic pre-import safety backup is now part of
+the verified recovery boundary. A destructive
 **Replace** mode is deliberately not planned unless a concrete recovery use case
 requires it; Merge remains the product default and safety boundary.
 
 ### 3. Complete human-readable exports
 
-- Retain the existing Wordbook Markdown export.
-- Add a Notes Markdown export.
-- Add a Complete Snapshot containing Notes and Wordbook.
+- Use one **Export Markdown** action for a complete Notes + Wordbook snapshot;
+  individual Markdown buttons were deliberately removed to avoid duplicate
+  exports and UI ambiguity.
 - Keep the current-video transcript export separate so a learning-data snapshot
   does not unexpectedly include large transcript caches.
 - Preserve source video and timestamp links in every relevant record.
@@ -149,16 +155,10 @@ explicit publishing steps and require final confirmation.
 
 ## P1.5 recommended order
 
-1. Run the disposable-profile backup and Merge recovery rehearsal.
-2. Fix any recovery defects and add fixtures for the exact failures found.
-3. Add the richer import preview and pre-import safety snapshot if the rehearsal
-   shows they are needed for a safe release.
-4. Add Notes Markdown and Complete Snapshot exports.
-5. Verify the packaged extension and capacity-warning UI in real Chrome.
-6. Decide release versioning and write the changelog.
-7. Merge to `main`, package from the final commit, and create the release after
-   confirmation.
-8. Add contribution templates and guidance.
+1. Reload and verify the final unified data toolbar in Chrome.
+2. Merge the verified candidate into `main`.
+3. Package from the final `main` commit and create the `v1.3.0` release.
+4. Add contribution templates and guidance in the next maintenance pass.
 
 Each independent verified step should be committed separately. Any uncertain
 migration, storage redesign, or destructive import behavior belongs on a

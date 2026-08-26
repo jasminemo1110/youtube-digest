@@ -648,22 +648,6 @@
     ].join("\n");
   }
 
-  function buildNotesMarkdown(notes, exportedAt = new Date()) {
-    return [
-      "---",
-      "title: YouTube Digest Notes",
-      "tags:",
-      "  - youtube-digest/notes",
-      "---",
-      "",
-      "# YouTube Digest Notes",
-      "",
-      `Exported: ${exportedAt.toISOString()}`,
-      "",
-      notesMarkdownBody(notes),
-    ].join("\n");
-  }
-
   function buildCompleteLearningSnapshotMarkdown(notes, entries, exportedAt = new Date()) {
     return [
       "---",
@@ -699,7 +683,6 @@
     WORDBOOK_WARNING_COUNT,
     buildCompleteLearningSnapshotMarkdown,
     buildLearningDataBackup,
-    buildNotesMarkdown,
     buildWordbookMarkdown,
     canonicalRecordIdentity,
     createWordbookEntry,

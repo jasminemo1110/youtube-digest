@@ -152,6 +152,34 @@ body {
   background: var(--accent-dim);
 }
 
+.learning-data-toolbar {
+  margin-top: 12px;
+}
+
+.learning-data-actions {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.learning-data-actions .settings-btn {
+  width: 100%;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+
+.learning-data-status {
+  min-height: 17px;
+  margin: 6px 2px 0;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  line-height: 1.4;
+}
+
+.learning-data-status.error {
+  color: var(--accent-hover);
+}
+
 /* ============================================================
    TAB NAVIGATION — pill tabs on the white header.
    No background "track": the header is white and the content below is cream,
@@ -1730,33 +1758,6 @@ body {
   font-family: var(--font-reading);
   font-size: 12.5px;
   line-height: 1.55;
-}
-
-.data-safety-actions,
-.wordbook-data-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 7px;
-}
-
-.wordbook-data-actions {
-  justify-content: flex-end;
-}
-
-.wordbook-import-status {
-  min-height: 18px;
-  margin: -2px 0 10px;
-  color: var(--text-secondary);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.wordbook-import-status.error {
-  color: var(--accent-hover);
-}
-
-.wordbook-header {
-  align-items: flex-start;
 }
 
 .wordbook-filter {

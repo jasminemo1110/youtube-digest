@@ -15,7 +15,7 @@
 - **结合语境的 Explain：** 选中字幕即可获得双语解释、简短例句和保守的字幕检查；只有证据充分的错误才会被纠正。
 - **保留证据的 Wordbook：** 单词、短语、表达和句子都可以连同语境、原始字幕证据和视频时间戳一起保存。
 - **稳定的学习记录：** 使用稳定的 SHA-256 Record ID 和重复检查；再次解释同一内容时升级原有记录，不会悄悄重建身份。
-- **适合 Obsidian 的导出：** 可分别导出 Notes、统一 Wordbook，或生成 Notes + Wordbook 完整 Markdown 学习快照，便于长期保存和复习。
+- **适合 Obsidian 的导出：** 一次生成包含全部 Notes 与 Wordbook 的完整 Markdown 学习快照，便于长期保存和复习。
 - **可恢复的学习数据：** Notes 与 Wordbook 可无损备份为 JSON，并通过不覆盖现有记录的 Merge 模式恢复；每次恢复前还会自动下载当前状态的安全备份。
 
 把每个 YouTube 视频变成一份可以深入学习的资料。YouTube Digest 把字幕、双语翻译、AI 概览、内容讲解和时间戳笔记放进同一个 Chrome 侧边栏，让你可以持续学习视频中的知识和语言，同时不丢失原视频上下文。
@@ -38,7 +38,7 @@ YouTube Digest 是一个需要自行提供 API Key 的开源项目，通过 GitH
 - 选中字幕后，可以直接讲解内容或保存带时间戳的笔记。
 - 页面跳转后保留字幕阅读位置，并在离开 YouTube 视频页面时自动关闭侧边栏。
 - 无损备份并以 Merge 模式恢复 Notes 与 Wordbook，且绝不导出 API Key、设置或缓存；每次正式恢复前先自动下载当前数据的安全备份。
-- 分别导出 Notes Markdown、Wordbook Markdown，或生成适合 Obsidian 的完整学习快照。
+- 通过一个 **Export Markdown** 按钮，一次导出全部 Notes 与 Wordbook，作为适合 Obsidian 的完整学习快照。
 - Notes、Wordbook 或 Chrome 本地扩展存储接近安全上限时主动提醒，并且绝不静默覆盖旧学习记录。
 
 ## 让你的编程 Agent 帮你安装
@@ -123,8 +123,9 @@ API Key 和设置保存在你设备上的 Chrome 扩展本地存储中。发布�
 4. 打开 **Overview**，查看 AI 生成的整体摘要、章节和重点引用。可以选择 **Original**、**中文**或**双语**，默认显示双语。
 5. 选中字幕，获取中英双语解释和轻量字幕检查。DeepSeek 会把自然口语原样保留，只纠明确凿错误，并在证据不足时标记为需要谨慎。
 6. 如果有充分依据进行纠正，可以先对照推荐学习表达与原始字幕，再点击 **Add to Wordbook**。Wordbook 会保存清晰的学习表达、简短例句和视频时间戳。
-7. 把完整的统一单词本导出为一份适合 Obsidian 的 Markdown 快照。单词、短语、表达和句子保留在同一张表中，每行都带有用于后续去重的隐藏稳定 ID。
+7. 点击 **Export Markdown**，一次导出包含全部 Notes 与 Wordbook 的 Obsidian 友好快照。每条记录都保留来源、时间戳和用于后续去重的稳定身份。
 8. 从播放器或重点引用中保存笔记，之后可以在 **Notes** 中查看。
+9. **Settings**、**Export Markdown**、**Backup Data** 和 **Import** 统一位于视频标题下方、内容分页上方；相关状态提示显示在同一排按钮下方。
 
 ## 当前支持范围
 

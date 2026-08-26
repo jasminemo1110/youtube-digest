@@ -418,7 +418,7 @@ test("JSON learning-data backups round-trip Notes and Wordbook", () => {
   assert.equal(parsed.wordbook[0].videoId, "video1");
 });
 
-test("Notes and complete Markdown snapshots preserve readable source context", async () => {
+test("the complete Markdown export preserves Notes and Wordbook source context", async () => {
   const notes = [{
     id: "note-1",
     text: "Keep this timestamped idea.",
@@ -447,16 +447,13 @@ test("Notes and complete Markdown snapshots preserve readable source context", a
     timestampSeconds: 12,
   }))];
   const exportedAt = new Date("2026-08-26T00:00:00.000Z");
-  const notesMarkdown = wordbook.buildNotesMarkdown(notes, exportedAt);
   const snapshot = wordbook.buildCompleteLearningSnapshotMarkdown(notes, entries, exportedAt);
 
-  assert.match(notesMarkdown, /# YouTube Digest Notes/);
-  assert.match(notesMarkdown, /Keep this timestamped idea\./);
-  assert.match(notesMarkdown, /ytd-note-id:note-1/);
-  assert.match(notesMarkdown, /A Useful Video · 0:12/);
-  assert.match(notesMarkdown, /youtube\.com\/watch\?v=video1&t=12s/);
   assert.match(snapshot, /# YouTube Digest Complete Learning Snapshot/);
   assert.match(snapshot, /## Notes[\s\S]*Keep this timestamped idea\./);
+  assert.match(snapshot, /ytd-note-id:note-1/);
+  assert.match(snapshot, /A Useful Video · 0:12/);
+  assert.match(snapshot, /youtube\.com\/watch\?v=video1&t=12s/);
   assert.match(snapshot, /## Wordbook[\s\S]*reliable/);
   assert.match(snapshot, /ytd-v1-[a-f0-9]{32}/);
 });
@@ -468,15 +465,19 @@ test("side panel and service worker expose the complete wordbook flow", () => {
   const prompt = read("prompts/explain.md");
 
   assert.match(html, /data-tab="wordbook"/);
-  assert.match(html, /id="exportWordbookBtn"/);
-  assert.match(html, /id="exportNotesBtn"/);
-  assert.match(html, /id="exportLearningSnapshotBtn"/);
+  assert.match(
+    html,
+    /id="learningDataToolbar"[\s\S]*id="settingsBtn"[\s\S]*id="exportMarkdownBtn"[\s\S]*id="backupLearningDataBtn"[\s\S]*id="importLearningDataBtn"[\s\S]*id="learningDataStatus"/,
+  );
+  assert.doesNotMatch(html, /id="exportWordbookBtn"|id="exportNotesBtn"|id="exportLearningSnapshotBtn"/);
   assert.match(html, /id="importLearningDataInput"/);
   assert.match(html, /id="dataSafetyNotice"[^>]*role="alert"/);
   assert.match(panel, /sourceSentence: segment\?\.text/);
   assert.match(panel, /action: "saveWordbookEntry"/);
   assert.match(panel, /youtube-digest-before-restore/);
   assert.match(panel, /downloadLearningDataBackupJson/);
+  assert.match(panel, /learningDataToolbar/);
+  assert.match(panel, /setLearningDataStatus/);
   assert.match(background, /NOTE_ENTRY_LIMIT = 100/);
   assert.match(background, /WORDBOOK_ENTRY_LIMIT = 500/);
   assert.equal(wordbook.NOTE_ENTRY_LIMIT, 100);

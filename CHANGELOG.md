@@ -16,7 +16,7 @@ translation with the fork's bilingual learning workflow and data-safety rules.
 - Progressive cached translation for visible Transcript rows and Notes.
 - Lossless JSON backup and non-destructive Merge restore for Notes and Wordbook.
 - Automatic pre-restore JSON safety backup.
-- Notes Markdown export and a complete Notes + Wordbook Markdown snapshot.
+- One **Export Markdown** action for a complete Notes + Wordbook snapshot.
 - Capacity warnings at 90 of 100 Notes, 450 of 500 Wordbook entries, or 90% of
   Chrome's reported local extension storage quota.
 
@@ -39,3 +39,5 @@ translation with the fork's bilingual learning workflow and data-safety rules.
   exceeded.
 - Unpacked-extension updates use the same permanent source folder and Chrome's
   Reload action; uninstalling the extension clears its local learning data.
+- Settings, Markdown export, backup, and import share one toolbar above the
+  content tabs so data management is independent from the active learning view.

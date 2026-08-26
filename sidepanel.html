@@ -18,15 +18,6 @@
           <div class="video-channel" id="videoChannel"></div>
         </div>
         <div class="header-actions">
-          <button
-            class="settings-btn"
-            id="settingsBtn"
-            type="button"
-            title="Open YouTube Digest settings"
-            aria-label="Open YouTube Digest settings"
-          >
-            Settings
-          </button>
           <div
             class="transcript-mode-control global-language-control"
             id="transcriptModeControl"
@@ -61,6 +52,33 @@
         </div>
       </div>
 
+      <div class="learning-data-toolbar" id="learningDataToolbar" style="display: none">
+        <div class="learning-data-actions" role="group" aria-label="Learning data tools">
+          <button
+            class="settings-btn"
+            id="settingsBtn"
+            type="button"
+            title="Open YouTube Digest settings"
+          >Settings</button>
+          <button class="settings-btn" id="exportMarkdownBtn" type="button">
+            Export Markdown
+          </button>
+          <button class="settings-btn" id="backupLearningDataBtn" type="button">
+            Backup Data
+          </button>
+          <button class="settings-btn" id="importLearningDataBtn" type="button">
+            Import
+          </button>
+          <input
+            id="importLearningDataInput"
+            type="file"
+            accept=".md,.json,text/markdown,application/json"
+            hidden
+          />
+        </div>
+        <p class="learning-data-status" id="learningDataStatus" role="status" aria-live="polite"></p>
+      </div>
+
       <!-- Tab navigation -->
       <div class="tabs" id="tabsNav" style="display: none">
         <button class="tab active" data-tab="transcript">Transcript</button>
@@ -82,14 +100,6 @@
         <div>
           <div class="data-safety-title">Protect your learning data</div>
           <div class="data-safety-message" id="dataSafetyMessage"></div>
-        </div>
-        <div class="data-safety-actions">
-          <button class="enhance-btn" id="backupLearningDataBtn" type="button">
-            Back Up Now
-          </button>
-          <button class="enhance-btn" id="safetyExportWordbookBtn" type="button">
-            Export Wordbook
-          </button>
         </div>
       </aside>
 
@@ -258,11 +268,6 @@
           <div class="section">
             <div class="section-header">
               <div class="section-title">Saved Notes</div>
-              <div class="wordbook-data-actions">
-                <button class="enhance-btn" id="exportNotesBtn" type="button">
-                  Export Markdown
-                </button>
-              </div>
             </div>
             <div class="notes-filter">
                 <button
@@ -291,30 +296,9 @@
         <!-- TAB: Wordbook -->
         <div class="tab-panel" data-panel="wordbook">
           <div class="section">
-            <div class="section-header wordbook-header">
+            <div class="section-header">
               <div class="section-title">My Wordbook</div>
-              <div class="wordbook-data-actions">
-                <button class="enhance-btn" id="exportWordbookBtn" type="button">
-                  Export Markdown
-                </button>
-                <button class="enhance-btn" id="exportLearningSnapshotBtn" type="button">
-                  Complete Snapshot
-                </button>
-                <button class="enhance-btn" id="backupWordbookDataBtn" type="button">
-                  Backup Data
-                </button>
-                <button class="enhance-btn" id="importLearningDataBtn" type="button">
-                  Import
-                </button>
-                <input
-                  id="importLearningDataInput"
-                  type="file"
-                  accept=".md,.json,text/markdown,application/json"
-                  hidden
-                />
-              </div>
             </div>
-            <p class="wordbook-import-status" id="wordbookImportStatus" role="status" aria-live="polite"></p>
             <div class="notes-filter wordbook-filter" role="group" aria-label="Wordbook filter">
               <button
                 class="enhance-btn active"

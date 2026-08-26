@@ -62,9 +62,9 @@ YouTube Digest uses Chrome's local extension storage, not a YouTube Digest cloud
   It excludes API keys, provider settings, transcript and translation caches,
   and browser data. Restore validates the file, merges by stable identity,
   preserves unrelated local records, and automatically downloads a JSON safety
-  backup of the current learning data before writing. Notes Markdown, Wordbook
-  Markdown, and the Complete Learning Snapshot are human-readable local exports
-  for Obsidian or other archives; JSON remains the recovery format.
+  backup of the current learning data before writing. **Export Markdown** creates
+  one human-readable Notes + Wordbook snapshot for Obsidian or other archives;
+  JSON remains the recovery format.
 - Recent transcript, digest, and per-segment translation cache entries are stored
   locally. The cache is limited to 20 videos, and entries older than 30 days are
   removed when the side panel opens.

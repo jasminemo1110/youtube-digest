@@ -466,9 +466,6 @@ function setupEventListeners() {
     setNotesFilter(true);
     loadNotes(null); // Load all notes
   });
-  document
-    .getElementById("exportNotesBtn")
-    ?.addEventListener("click", exportNotesMarkdown);
 
   document
     .getElementById("wordbookFilterThis")
@@ -483,19 +480,10 @@ function setupEventListeners() {
       loadWordbookEntries(null);
     });
   document
-    .getElementById("exportWordbookBtn")
-    ?.addEventListener("click", exportWordbookMarkdown);
-  document
-    .getElementById("exportLearningSnapshotBtn")
+    .getElementById("exportMarkdownBtn")
     ?.addEventListener("click", exportCompleteLearningSnapshotMarkdown);
   document
-    .getElementById("safetyExportWordbookBtn")
-    ?.addEventListener("click", exportWordbookMarkdown);
-  document
     .getElementById("backupLearningDataBtn")
-    ?.addEventListener("click", backupLearningDataJson);
-  document
-    .getElementById("backupWordbookDataBtn")
     ?.addEventListener("click", backupLearningDataJson);
   document
     .getElementById("importLearningDataBtn")
@@ -1489,6 +1477,8 @@ function showState(state) {
   // which is why the tabs could vanish when re-opening an already-analyzed video.
   document.getElementById("tabsNav").style.display =
     state === "results" ? "flex" : "none";
+  document.getElementById("learningDataToolbar").style.display =
+    state === "results" ? "block" : "none";
   updateLanguageControlVisibility(state === "results");
 
   if (state !== "results") {
@@ -2603,8 +2593,8 @@ async function refreshLearningDataSafetyNotice() {
   }
 }
 
-function setWordbookImportStatus(message, isError = false) {
-  const status = document.getElementById("wordbookImportStatus");
+function setLearningDataStatus(message, isError = false) {
+  const status = document.getElementById("learningDataStatus");
   if (!status) return;
   status.textContent = message;
   status.classList.toggle("error", Boolean(isError));
@@ -2619,12 +2609,12 @@ async function backupLearningDataJson(event) {
   }
   try {
     const result = await downloadLearningDataBackupJson();
-    setWordbookImportStatus(
+    setLearningDataStatus(
       `Backed up ${result.notes.length} Notes and ${result.wordbook.length} Wordbook entries.`,
     );
     if (button) button.textContent = "Backed Up";
   } catch (error) {
-    setWordbookImportStatus(`Backup failed: ${error.message}`, true);
+    setLearningDataStatus(`Backup failed: ${error.message}`, true);
     if (button) button.textContent = "Backup Failed";
   } finally {
     setTimeout(() => {
@@ -2662,7 +2652,7 @@ async function importLearningDataFile(event) {
   input.value = "";
   if (!file) return;
   if (file.size > 10 * 1024 * 1024) {
-    setWordbookImportStatus(
+    setLearningDataStatus(
       "Import stopped: the selected file is larger than 10 MB.",
       true,
     );
@@ -2686,11 +2676,11 @@ async function importLearningDataFile(event) {
       `Import ${wordbookCount} Wordbook entries${noteCount ? ` and ${noteCount} Notes` : ""}? Existing records with the same stable identity will be kept, and nothing will be overwritten.`,
     );
     if (!confirmed) {
-      setWordbookImportStatus("Import cancelled. No data was changed.");
+      setLearningDataStatus("Import cancelled. No data was changed.");
       return;
     }
     if (button) button.textContent = "Safety Backup...";
-    setWordbookImportStatus(
+    setLearningDataStatus(
       "Downloading a safety backup of the current learning data before import...",
     );
     await downloadLearningDataBackupJson("youtube-digest-before-restore");
@@ -2700,7 +2690,7 @@ async function importLearningDataFile(event) {
       data: parsed,
     });
     if (!result?.success) throw new Error(result?.error || "Import failed");
-    setWordbookImportStatus(
+    setLearningDataStatus(
       `Imported ${result.addedWordbook} Wordbook entries and ${result.addedNotes} Notes; skipped ${result.skippedWordbook + result.skippedNotes} existing records.`,
     );
     setWordbookFilter(true);
@@ -2715,7 +2705,7 @@ async function importLearningDataFile(event) {
     ]);
     if (button) button.textContent = "Imported";
   } catch (error) {
-    setWordbookImportStatus(`Import stopped: ${error.message}`, true);
+    setLearningDataStatus(`Import stopped: ${error.message}`, true);
     if (button) button.textContent = "Import Failed";
   } finally {
     setTimeout(() => {
@@ -2727,33 +2717,9 @@ async function importLearningDataFile(event) {
   }
 }
 
-async function exportNotesMarkdown(event) {
-  const button = event?.currentTarget;
-  const originalText = button?.textContent || "Export Markdown";
-  try {
-    const result = await chrome.runtime.sendMessage({
-      action: "getLearningDataBackup",
-    });
-    if (!result?.success) throw new Error(result?.error || "Could not load Notes");
-    const markdown = YTD_WORDBOOK.buildNotesMarkdown(result.notes);
-    downloadTextFile(
-      markdown,
-      timestampedExportFilename("youtube-digest-notes", "md"),
-    );
-    if (button) button.textContent = "Exported";
-  } catch (error) {
-    console.error("[YouTube Digest Panel] Export Notes error:", error);
-    if (button) button.textContent = "Export failed";
-  } finally {
-    setTimeout(() => {
-      if (button) button.textContent = originalText;
-    }, 2000);
-  }
-}
-
 async function exportCompleteLearningSnapshotMarkdown(event) {
   const button = event?.currentTarget;
-  const originalText = button?.textContent || "Complete Snapshot";
+  const originalText = button?.textContent || "Export Markdown";
   try {
     const result = await chrome.runtime.sendMessage({
       action: "getLearningDataBackup",
@@ -2767,39 +2733,12 @@ async function exportCompleteLearningSnapshotMarkdown(event) {
       markdown,
       timestampedExportFilename("youtube-digest-complete-snapshot", "md"),
     );
-    setWordbookImportStatus(
+    setLearningDataStatus(
       `Exported a readable snapshot with ${result.notes.length} Notes and ${result.wordbook.length} Wordbook entries.`,
     );
     if (button) button.textContent = "Exported";
   } catch (error) {
-    setWordbookImportStatus(`Snapshot export failed: ${error.message}`, true);
-    if (button) button.textContent = "Export failed";
-  } finally {
-    setTimeout(() => {
-      if (button) button.textContent = originalText;
-    }, 2000);
-  }
-}
-
-async function exportWordbookMarkdown() {
-  const button = document.getElementById("exportWordbookBtn");
-  const originalText = button?.textContent || "Export Markdown";
-  try {
-    const result = await chrome.runtime.sendMessage({
-      action: "getWordbookEntries",
-      videoId: null,
-    });
-    if (!result.success) throw new Error(result.error || "Could not load words");
-    if (!result.entries.length) {
-      if (button) button.textContent = "Nothing to export";
-      return;
-    }
-    const markdown = YTD_WORDBOOK.buildWordbookMarkdown(result.entries);
-    const date = new Date().toISOString().slice(0, 10);
-    downloadTextFile(markdown, `youtube-digest-wordbook-${date}.md`);
-    if (button) button.textContent = "Exported";
-  } catch (error) {
-    console.error("[YouTube Digest Panel] Export wordbook error:", error);
+    setLearningDataStatus(`Markdown export failed: ${error.message}`, true);
     if (button) button.textContent = "Export failed";
   } finally {
     setTimeout(() => {
