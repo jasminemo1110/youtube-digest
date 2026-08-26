@@ -466,6 +466,9 @@ function setupEventListeners() {
     setNotesFilter(true);
     loadNotes(null); // Load all notes
   });
+  document
+    .getElementById("exportNotesBtn")
+    ?.addEventListener("click", exportNotesMarkdown);
 
   document
     .getElementById("wordbookFilterThis")
@@ -482,6 +485,9 @@ function setupEventListeners() {
   document
     .getElementById("exportWordbookBtn")
     ?.addEventListener("click", exportWordbookMarkdown);
+  document
+    .getElementById("exportLearningSnapshotBtn")
+    ?.addEventListener("click", exportCompleteLearningSnapshotMarkdown);
   document
     .getElementById("safetyExportWordbookBtn")
     ?.addEventListener("click", exportWordbookMarkdown);
@@ -2612,16 +2618,7 @@ async function backupLearningDataJson(event) {
     button.textContent = "Preparing...";
   }
   try {
-    const result = await chrome.runtime.sendMessage({
-      action: "getLearningDataBackup",
-    });
-    if (!result?.success) throw new Error(result?.error || "Backup unavailable");
-    const json = YTD_WORDBOOK.buildLearningDataBackup(
-      result.notes,
-      result.wordbook,
-    );
-    const date = new Date().toISOString().slice(0, 10);
-    downloadTextFile(json, `youtube-digest-learning-data-${date}.json`);
+    const result = await downloadLearningDataBackupJson();
     setWordbookImportStatus(
       `Backed up ${result.notes.length} Notes and ${result.wordbook.length} Wordbook entries.`,
     );
@@ -2637,6 +2634,26 @@ async function backupLearningDataJson(event) {
       }
     }, 1800);
   }
+}
+
+function timestampedExportFilename(prefix, extension) {
+  const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
+  return `${prefix}-${timestamp}.${extension}`;
+}
+
+async function downloadLearningDataBackupJson(
+  prefix = "youtube-digest-learning-data",
+) {
+  const result = await chrome.runtime.sendMessage({
+    action: "getLearningDataBackup",
+  });
+  if (!result?.success) throw new Error(result?.error || "Backup unavailable");
+  const json = YTD_WORDBOOK.buildLearningDataBackup(
+    result.notes,
+    result.wordbook,
+  );
+  downloadTextFile(json, timestampedExportFilename(prefix, "json"));
+  return result;
 }
 
 async function importLearningDataFile(event) {
@@ -2672,6 +2689,11 @@ async function importLearningDataFile(event) {
       setWordbookImportStatus("Import cancelled. No data was changed.");
       return;
     }
+    if (button) button.textContent = "Safety Backup...";
+    setWordbookImportStatus(
+      "Downloading a safety backup of the current learning data before import...",
+    );
+    await downloadLearningDataBackupJson("youtube-digest-before-restore");
     if (button) button.textContent = "Importing...";
     const result = await chrome.runtime.sendMessage({
       action: "importLearningData",
@@ -2702,6 +2724,60 @@ async function importLearningDataFile(event) {
         button.textContent = originalText;
       }
     }, 1800);
+  }
+}
+
+async function exportNotesMarkdown(event) {
+  const button = event?.currentTarget;
+  const originalText = button?.textContent || "Export Markdown";
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "getLearningDataBackup",
+    });
+    if (!result?.success) throw new Error(result?.error || "Could not load Notes");
+    const markdown = YTD_WORDBOOK.buildNotesMarkdown(result.notes);
+    downloadTextFile(
+      markdown,
+      timestampedExportFilename("youtube-digest-notes", "md"),
+    );
+    if (button) button.textContent = "Exported";
+  } catch (error) {
+    console.error("[YouTube Digest Panel] Export Notes error:", error);
+    if (button) button.textContent = "Export failed";
+  } finally {
+    setTimeout(() => {
+      if (button) button.textContent = originalText;
+    }, 2000);
+  }
+}
+
+async function exportCompleteLearningSnapshotMarkdown(event) {
+  const button = event?.currentTarget;
+  const originalText = button?.textContent || "Complete Snapshot";
+  try {
+    const result = await chrome.runtime.sendMessage({
+      action: "getLearningDataBackup",
+    });
+    if (!result?.success) throw new Error(result?.error || "Could not load learning data");
+    const markdown = YTD_WORDBOOK.buildCompleteLearningSnapshotMarkdown(
+      result.notes,
+      result.wordbook,
+    );
+    downloadTextFile(
+      markdown,
+      timestampedExportFilename("youtube-digest-complete-snapshot", "md"),
+    );
+    setWordbookImportStatus(
+      `Exported a readable snapshot with ${result.notes.length} Notes and ${result.wordbook.length} Wordbook entries.`,
+    );
+    if (button) button.textContent = "Exported";
+  } catch (error) {
+    setWordbookImportStatus(`Snapshot export failed: ${error.message}`, true);
+    if (button) button.textContent = "Export failed";
+  } finally {
+    setTimeout(() => {
+      if (button) button.textContent = originalText;
+    }, 2000);
   }
 }
 

@@ -517,6 +517,67 @@
     return cleanText(value, 1000).replace(/[\[\]]/g, "");
   }
 
+  function safeYoutubeUrl(value) {
+    const source = cleanText(value, 2000);
+    if (!source) return "";
+    try {
+      const url = new URL(source);
+      if (
+        url.protocol === "https:" &&
+        ["www.youtube.com", "youtube.com", "youtu.be"].includes(url.hostname)
+      ) {
+        return url.toString();
+      }
+    } catch {
+      // Untrusted imported links remain visible as plain metadata, not links.
+    }
+    return "";
+  }
+
+  function noteToMarkdown(note, index) {
+    const item = note && typeof note === "object" ? note : {};
+    const text = cleanText(item.text || item.rawText, MAX_SENTENCE);
+    const title = escapeLinkLabel(item.videoTitle || "Untitled Video");
+    const timestamp = formatTimestamp(item.timestampSeconds);
+    const sourceUrl = safeYoutubeUrl(item.timestampedUrl);
+    const sourceLabel = `${title} · ${timestamp}`;
+    const source = sourceUrl
+      ? `[${sourceLabel}](${sourceUrl})`
+      : sourceLabel;
+    const channel = cleanText(item.channelName, 300);
+    const recordId = cleanText(item.id, 150) || `note-${index + 1}`;
+    const details = [
+      `- Saved: ${localDate(item.createdAt)}`,
+      channel ? `- Channel: ${channel}` : "",
+      `- Source: ${source}`,
+    ].filter(Boolean);
+    return [
+      `### ${sourceLabel}`,
+      `<!-- ytd-note-id:${recordId} -->`,
+      ...details,
+      "",
+      text ? `> ${text}` : "> _Empty note._",
+      "",
+    ].join("\n");
+  }
+
+  function notesMarkdownBody(notes) {
+    const safeNotes = Array.isArray(notes) ? notes : [];
+    return safeNotes.length
+      ? safeNotes.map(noteToMarkdown).join("\n")
+      : "_No saved Notes._\n";
+  }
+
+  function wordbookMarkdownTable(entries) {
+    const safeEntries = Array.isArray(entries) ? entries : [];
+    const rows = safeEntries.map(wordbookEntryToMarkdownRow);
+    return [
+      "| Date | Word / Phrase | Pronunciation / 音标 | Meaning | 中文提示 | Natural Example / 例句与翻译 | Source |",
+      "| --- | --- | --- | --- | --- | --- | --- |",
+      ...(rows.length ? rows : ["|  | _No saved Wordbook entries._ |  |  |  |  |  |"]),
+    ].join("\n");
+  }
+
   function wordbookEntryToMarkdownRow(entry) {
     const assessment = normalizeAssessment(entry.assessment);
     const isCorrected = assessment === "corrected";
@@ -570,8 +631,6 @@
   }
 
   function buildWordbookMarkdown(entries) {
-    const safeEntries = Array.isArray(entries) ? entries : [];
-    const rows = safeEntries.map(wordbookEntryToMarkdownRow).join("\n");
     return [
       "---",
       "title: YouTube Digest Wordbook",
@@ -584,9 +643,48 @@
       "",
       "统一收录从 YouTube 视频中保存的单词、短语、表达和句子；学习栏优先显示适合记忆的表达，只在确凿纠正时保留原始字幕说明。每条记录都带有隐藏的稳定 ID，便于后续去重。",
       "",
-      "| Date | Word / Phrase | Pronunciation / 音标 | Meaning | 中文提示 | Natural Example / 例句与翻译 | Source |",
-      "| --- | --- | --- | --- | --- | --- | --- |",
-      rows,
+      wordbookMarkdownTable(entries),
+      "",
+    ].join("\n");
+  }
+
+  function buildNotesMarkdown(notes, exportedAt = new Date()) {
+    return [
+      "---",
+      "title: YouTube Digest Notes",
+      "tags:",
+      "  - youtube-digest/notes",
+      "---",
+      "",
+      "# YouTube Digest Notes",
+      "",
+      `Exported: ${exportedAt.toISOString()}`,
+      "",
+      notesMarkdownBody(notes),
+    ].join("\n");
+  }
+
+  function buildCompleteLearningSnapshotMarkdown(notes, entries, exportedAt = new Date()) {
+    return [
+      "---",
+      "title: YouTube Digest Complete Learning Snapshot",
+      "tags:",
+      "  - youtube-digest",
+      "  - english-vault",
+      "---",
+      "",
+      "# YouTube Digest Complete Learning Snapshot",
+      "",
+      `Exported: ${exportedAt.toISOString()}`,
+      "",
+      "## Notes",
+      "",
+      notesMarkdownBody(notes),
+      "## Wordbook",
+      "",
+      "统一收录从 YouTube 视频中保存的单词、短语、表达和句子。JSON 备份仍是无损恢复格式；本文件用于阅读和 Obsidian 归档。",
+      "",
+      wordbookMarkdownTable(entries),
       "",
     ].join("\n");
   }
@@ -599,7 +697,9 @@
     STORAGE_WARNING_RATIO,
     WORDBOOK_ENTRY_LIMIT,
     WORDBOOK_WARNING_COUNT,
+    buildCompleteLearningSnapshotMarkdown,
     buildLearningDataBackup,
+    buildNotesMarkdown,
     buildWordbookMarkdown,
     canonicalRecordIdentity,
     createWordbookEntry,

@@ -258,7 +258,13 @@
           <div class="section">
             <div class="section-header">
               <div class="section-title">Saved Notes</div>
-              <div class="notes-filter">
+              <div class="wordbook-data-actions">
+                <button class="enhance-btn" id="exportNotesBtn" type="button">
+                  Export Markdown
+                </button>
+              </div>
+            </div>
+            <div class="notes-filter">
                 <button
                   class="enhance-btn active"
                   id="notesFilterThis"
@@ -273,7 +279,6 @@
                 >
                   All Notes
                 </button>
-              </div>
             </div>
             <p class="notes-intro" id="notesIntro">
               Move your mouse over the video and click Note to save a
@@ -291,6 +296,9 @@
               <div class="wordbook-data-actions">
                 <button class="enhance-btn" id="exportWordbookBtn" type="button">
                   Export Markdown
+                </button>
+                <button class="enhance-btn" id="exportLearningSnapshotBtn" type="button">
+                  Complete Snapshot
                 </button>
                 <button class="enhance-btn" id="backupWordbookDataBtn" type="button">
                   Backup Data
