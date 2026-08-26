@@ -461,6 +461,7 @@ test("the complete Markdown export preserves Notes and Wordbook source context",
 test("side panel and service worker expose the complete wordbook flow", () => {
   const html = read("sidepanel.html");
   const panel = read("sidepanel.js");
+  const css = read("sidepanel.css");
   const background = read("background.js");
   const prompt = read("prompts/explain.md");
 
@@ -478,6 +479,8 @@ test("side panel and service worker expose the complete wordbook flow", () => {
   assert.match(panel, /downloadLearningDataBackupJson/);
   assert.match(panel, /learningDataToolbar/);
   assert.match(panel, /setLearningDataStatus/);
+  assert.match(css, /\.learning-data-actions \.settings-btn[\s\S]*white-space: normal/);
+  assert.match(css, /@media \(max-width: 380px\)/);
   assert.match(background, /NOTE_ENTRY_LIMIT = 100/);
   assert.match(background, /WORDBOOK_ENTRY_LIMIT = 500/);
   assert.equal(wordbook.NOTE_ENTRY_LIMIT, 100);

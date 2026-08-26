@@ -164,8 +164,21 @@ body {
 
 .learning-data-actions .settings-btn {
   width: 100%;
-  padding-inline: 6px;
-  white-space: nowrap;
+  min-height: 38px;
+  padding: 5px 4px;
+  line-height: 1.15;
+  white-space: normal;
+}
+
+@media (max-width: 380px) {
+  .learning-data-actions {
+    gap: 4px;
+  }
+
+  .learning-data-actions .settings-btn {
+    padding-inline: 2px;
+    font-size: 10px;
+  }
 }
 
 .learning-data-status {
