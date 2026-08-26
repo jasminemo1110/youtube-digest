@@ -58,6 +58,13 @@ YouTube Digest uses Chrome's local extension storage, not a YouTube Digest cloud
   entry receives a deterministic SHA-256-derived record ID based on its
   normalized raw selected text, YouTube video ID, and timestamp. Markdown export
   creates a complete local snapshot only when you request it.
+- A lossless JSON learning-data backup contains Notes and Wordbook records only.
+  It excludes API keys, provider settings, transcript and translation caches,
+  and browser data. Restore validates the file, merges by stable identity,
+  preserves unrelated local records, and automatically downloads a JSON safety
+  backup of the current learning data before writing. Notes Markdown, Wordbook
+  Markdown, and the Complete Learning Snapshot are human-readable local exports
+  for Obsidian or other archives; JSON remains the recovery format.
 - Recent transcript, digest, and per-segment translation cache entries are stored
   locally. The cache is limited to 20 videos, and entries older than 30 days are
   removed when the side panel opens.

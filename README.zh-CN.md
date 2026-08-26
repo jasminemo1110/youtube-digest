@@ -15,7 +15,8 @@
 - **结合语境的 Explain：** 选中字幕即可获得双语解释、简短例句和保守的字幕检查；只有证据充分的错误才会被纠正。
 - **保留证据的 Wordbook：** 单词、短语、表达和句子都可以连同语境、原始字幕证据和视频时间戳一起保存。
 - **稳定的学习记录：** 使用稳定的 SHA-256 Record ID 和重复检查；再次解释同一内容时升级原有记录，不会悄悄重建身份。
-- **适合 Obsidian 的导出：** 将完整统一 Wordbook 导出为一份 Markdown 快照，便于长期保存和复习。
+- **适合 Obsidian 的导出：** 可分别导出 Notes、统一 Wordbook，或生成 Notes + Wordbook 完整 Markdown 学习快照，便于长期保存和复习。
+- **可恢复的学习数据：** Notes 与 Wordbook 可无损备份为 JSON，并通过不覆盖现有记录的 Merge 模式恢复；每次恢复前还会自动下载当前状态的安全备份。
 
 把每个 YouTube 视频变成一份可以深入学习的资料。YouTube Digest 把字幕、双语翻译、AI 概览、内容讲解和时间戳笔记放进同一个 Chrome 侧边栏，让你可以持续学习视频中的知识和语言，同时不丢失原视频上下文。
 
@@ -28,13 +29,17 @@
 
 YouTube Digest 是一个需要自行提供 API Key 的开源项目，通过 GitHub 安装。目前没有上架 Chrome 应用商店，不赠送 API 额度，也没有开发者运营的服务器。
 
-## v1.2.0 更新
+## v1.3.0 更新
 
+- 将 Zara Zhang 上游 v1.2.0 的字幕搜索和全局翻译，与茉白版本的学习工作流正式整合。
 - 搜索字幕中的单词或短语，并依次查看所有匹配位置。
 - 在 Transcript、Overview 和 Notes 中共用 Original、中文和双语设置。新视频默认保持 Original，不会自动消耗翻译 token。
 - 只把当前可见的 Transcript 字幕和 Notes 以小批次渐进翻译并缓存；Overview 直接切换已对齐保存的中英文字段，不再发起第二次翻译。
 - 选中字幕后，可以直接讲解内容或保存带时间戳的笔记。
 - 页面跳转后保留字幕阅读位置，并在离开 YouTube 视频页面时自动关闭侧边栏。
+- 无损备份并以 Merge 模式恢复 Notes 与 Wordbook，且绝不导出 API Key、设置或缓存；每次正式恢复前先自动下载当前数据的安全备份。
+- 分别导出 Notes Markdown、Wordbook Markdown，或生成适合 Obsidian 的完整学习快照。
+- Notes、Wordbook 或 Chrome 本地扩展存储接近安全上限时主动提醒，并且绝不静默覆盖旧学习记录。
 
 ## 让你的编程 Agent 帮你安装
 

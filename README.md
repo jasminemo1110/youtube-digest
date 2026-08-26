@@ -15,8 +15,8 @@ This is Jasmine's learning-focused fork of [Zara Zhang's original YouTube Digest
 - **Context-aware Explain:** select transcript text for a bilingual explanation, concise example, and a conservative transcript check that changes only well-supported errors.
 - **Evidence-preserving Wordbook:** save words, phrases, expressions, or sentences together with their source context, original subtitle evidence, and video timestamp.
 - **Stable learning records:** use stable SHA-256 record IDs and duplicate protection so repeated explanations upgrade an existing entry instead of silently creating a new identity.
-- **Obsidian-friendly export:** export the complete unified Wordbook as one Markdown snapshot for long-term ownership and review.
-- **Recoverable learning data:** create a lossless JSON backup of Notes and Wordbook, and safely merge that backup or a prior Wordbook Markdown export without overwriting existing records.
+- **Obsidian-friendly export:** export Notes, the unified Wordbook, or one complete Markdown learning snapshot for long-term ownership and review.
+- **Recoverable learning data:** create a lossless JSON backup of Notes and Wordbook, and safely merge that backup or a prior Wordbook Markdown export without overwriting existing records. A current-state safety backup downloads automatically before every restore.
 
 Turn every YouTube video into a resource for deep learning. YouTube Digest brings transcripts, bilingual translation, AI overviews, explanations, and timestamped notes into one Chrome side panel, so you can study ideas and language without losing your place.
 
@@ -29,13 +29,17 @@ Turn every YouTube video into a resource for deep learning. YouTube Digest bring
 
 YouTube Digest is a bring-your-own-key project installed locally from GitHub. It is not available through the Chrome Web Store, does not include API credits, and does not run a developer-operated server.
 
-## New in v1.2.0
+## New in v1.3.0
 
+- Combine Zara Zhang's upstream v1.2.0 search and universal translation with the Mobai learning workflow.
 - Search transcript words or phrases and move through every match.
 - Use one Original, Chinese, or bilingual setting across Transcript, Overview, and Notes. New videos stay in Original by default.
 - Translate only visible Transcript rows and Notes progressively in small cached batches. Overview switches its stored aligned English and Chinese fields without a second translation call.
 - Explain selected transcript text or save it directly as a timestamped note.
 - Keep your transcript position across navigation, with the panel closing automatically outside YouTube video pages.
+- Back up and Merge-restore Notes and Wordbook without exporting API keys, settings, or caches; every restore first downloads a current-state safety backup.
+- Export Notes Markdown, Wordbook Markdown, or a complete Notes + Wordbook snapshot for Obsidian.
+- Warn before Notes, Wordbook, or Chrome local extension storage reaches its safety limit, and never silently replace old learning records.
 
 ## Install with your coding agent
 

@@ -45,6 +45,7 @@ public_allowlist=(
   "prompts/translation.md"
   "README.md"
   "README.zh-CN.md"
+  "CHANGELOG.md"
   "PRIVACY.md"
   "SECURITY.md"
   "LICENSE"
